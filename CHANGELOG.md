@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.1.1 — 2026-12-21
+
+- La ventana se mueve arrastrando su borde superior, también a otra pantalla, y el doble clic ahí la amplía o la minimiza según los ajustes del Mac.
+
 ## 0.1.0 — 2026-12-21
 
 - Primera versión: app nativa para Mac.
