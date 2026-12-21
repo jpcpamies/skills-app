@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""A stand-in for the `claude` command, for development and tests without an account.
+
+It accepts the arguments the app uses (`-p … --output-format json|stream-json`,
+`auth status`), reads the prompt from stdin and prints a canned answer in the same
+shape as the real command. Use it with:
+
+    ARCHIVADOR_CLAUDE_BIN=scripts/fake-claude  "build/Archivador Skills.app/Contents/MacOS/ArchivadorSkills"
+    python3 scripts/dev.py --fake
+
+FAKE_CLAUDE_FAIL=login makes every request fail like an expired session.
+"""
+import json
+import os
+import re
+import sys
+import time
+
+args = sys.argv[1:]
+
+if args[:2] == ["auth", "status"]:
+    print(json.dumps({"loggedIn": os.environ.get("FAKE_CLAUDE_FAIL") != "login", "authMethod": "claude.ai", "subscriptionType": "max"}))
+    sys.exit(0)
+
+prompt = sys.stdin.read()
+stream = "stream-json" in args
+
+
+def title(slug):
+    words = slug.replace("_", "-").split("-")
+    return " ".join(words).capitalize()
+
+
+def summaries():
+    lines = []
+    for ref, name, where in re.findall(r"^=== \[(S\d+)\] (\S+) \(([^)]*)\)", prompt, re.M):
+        surface = "-" if not where.startswith("Claude") else ("code" if len(name) % 3 == 0 else "cowork" if len(name) % 3 == 1 else "ambos")
+        lines.append(f"{ref} | {title(name)} | {surface} | Resume en una frase de prueba lo que consigues con {title(name).lower()}, sin llamar a Claude de verdad.")
+    return "\n".join(lines)
+
+
+def card():
+    name = (re.search(r"^SKILL: (\S+)", prompt, re.M) or [None, "skill"])[1]
+    t = title(name)
+    direction = "LR" if len(name) % 2 == 0 else "TD"
+    return f"""<<<DESCRIPCION>>>
+# {t}
+
+Ficha de prueba de `{name}`: explica qué consigue el skill y cuándo se usa, sin haber llamado a Claude de verdad.
+
+## Qué hace
+
+- Lee el material que le indicas y lo ordena.
+- Pregunta lo que falta antes de escribir nada.
+- Entrega el resultado en una carpeta con fecha.
+
+## Cuándo usarlo
+
+Cuando digas «prepara {t.lower()}» o señales una carpeta con material en bruto.
+
+## Qué necesita
+
+- Una carpeta con los archivos de partida.
+- Acceso a **NotebookLM** para la parte de consulta.
+
+## Qué entrega
+
+| Salida | Dónde |
+|---|---|
+| Nota depurada | Carpeta de notas |
+| Registro | Fila nueva en el CSV |
+
+## A tener en cuenta
+
+No sobrescribe nada: si el archivo existe, crea otro con sufijo.
+
+<<<DIAGRAMA>>>
+tipo: flowchart
+titulo: Del material en bruto al resultado archivado
+```mermaid
+flowchart {direction}
+  IN["Carpeta con<br/>material en bruto"]:::io
+  subgraph F1["Fase 1 · Preparar"]
+    A1["Leer la carpeta"]:::f1
+    A2["Ordenar por fecha"]:::f1
+  end
+  subgraph F2["Fase 2 · Entender"]
+    B1["Transcribir y depurar"]:::f2
+    D1{{"¿Falta algún dato?"}}:::f2
+    H1["Te pregunta<br/>lo que falta"]:::humano
+  end
+  subgraph F3["Fase 3 · Entregar"]
+    C1["Escribir la nota"]:::f3
+    X1["Subir a NotebookLM"]:::ext
+    C2["Registrar en el CSV"]:::f3
+  end
+  OUT["Nota depurada<br/>y registro"]:::io
+  IN --> A1 --> A2 --> B1 --> D1
+  D1 -->|"sí"| H1 --> C1
+  D1 -->|"no"| C1
+  C1 --> X1 --> C2 --> OUT
+```
+leyenda:
+f1 | Fase 1 · Preparar el material
+f2 | Fase 2 · Entender qué hay
+f3 | Fase 3 · Entregar y registrar
+io | Archivos y carpetas
+humano | Tú decides
+ext | Servicio externo
+notas:
+A2 | Ordena por la fecha original del archivo, no por la del día en que se copia.
+H1 | Solo pregunta si falta algo que cambie el resultado; si no, sigue sin parar.
+X1 | Si NotebookLM no responde, lo deja pendiente y lo dice en el informe final.
+OUT | Nunca sobrescribe: si el archivo existe, crea otro con sufijo.
+<<<FIN>>>"""
+
+
+def answer():
+    question = (re.search(r"«(.+?)»", prompt) or [None, ""])[1].lower()
+    words = [w for w in re.findall(r"[a-záéíóúñ]{4,}", question) if w not in ("skills", "tengo", "para", "sobre", "estoy", "como", "cómo")]
+    picked = []
+    for ref, name, rest in re.findall(r"^\[(S\d+)\] (\S+) — (.*)$", prompt, re.M):
+        line = (name + " " + rest).lower()
+        if any(w[:5] in line for w in words):
+            picked.append((ref, name))
+    picked = picked[:8]
+    if not picked:
+        return "<<<RESPUESTA>>>\nNo veo ningún skill que cubra eso (respuesta de prueba).\n<<<SKILLS>>>\n<<<FIN>>>"
+    names = ", ".join(f"`{n}`" for _, n in picked[:3])
+    body = f"Tienes {len(picked)} skills que tratan de eso; los principales son {names} (respuesta de prueba).\n\n- **Para empezar:** `{picked[0][1]}` cubre el caso más habitual.\n- **Riesgo:** dos de ellos se pisan si los lanzas a la vez."
+    lines = "\n".join(f"{ref} | Coincide con lo que preguntas" for ref, _ in picked)
+    return f"<<<RESPUESTA>>>\n{body}\n<<<SKILLS>>>\n{lines}\n<<<FIN>>>"
+
+
+if os.environ.get("FAKE_CLAUDE_FAIL") == "login":
+    text, is_error = "Failed to authenticate: this login reached its time limit. Run `claude auth login` to sign in again", True
+elif "ref | título | superficie | resumen" in prompt:
+    text, is_error = summaries(), False
+elif "<<<DESCRIPCION>>>" in prompt:
+    text, is_error = card(), False
+elif "<<<RESPUESTA>>>" in prompt:
+    text, is_error = answer(), False
+else:
+    text, is_error = "listo", False
+
+result = {"type": "result", "subtype": "success", "is_error": is_error, "result": text, "num_turns": 1, "modelUsage": {"claude-sonnet-5-5": {}}}
+
+if stream:
+    print(json.dumps({"type": "system", "subtype": "init"}), flush=True)
+    if not is_error:
+        step = max(40, len(text) // 14)
+        for i in range(0, len(text), step):
+            print(json.dumps({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": text[i:i + step]}}}), flush=True)
+            time.sleep(0.05)
+print(json.dumps(result), flush=True)
