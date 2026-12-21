@@ -5,7 +5,7 @@ It accepts the arguments the app uses (`-p … --output-format json|stream-json`
 `auth status`), reads the prompt from stdin and prints a canned answer in the same
 shape as the real command. Use it with:
 
-    ARCHIVADOR_CLAUDE_BIN=scripts/fake-claude  "build/Archivador Skills.app/Contents/MacOS/ArchivadorSkills"
+    ARCHIVADOR_CLAUDE_BIN=scripts/fake-claude  "build.noindex/Archivador Skills.app/Contents/MacOS/ArchivadorSkills"
     python3 scripts/dev.py --fake
 
 FAKE_CLAUDE_FAIL=login makes every request fail like an expired session.

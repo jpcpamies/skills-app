@@ -5,8 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="build/Archivador Skills.app"
-rm -rf build && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+# The folder ends in .noindex so Spotlight and the Apps launcher never list this copy next to the installed one.
+APP="build.noindex/Archivador Skills.app"
+rm -rf build build.noindex && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # Sparkle (updates) is linked from Contents/Frameworks; scripts/sparkle.sh fetches it once.
 SPARKLE=$(scripts/sparkle.sh)
@@ -50,6 +51,8 @@ codesign --force --sign "$IDENTITY" "$SPK/Updater.app"
 codesign --force --sign "$IDENTITY" "$APP/Contents/Frameworks/Sparkle.framework"
 codesign --force --sign "$IDENTITY" "$APP"
 codesign --verify --strict "$APP"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+"$LSREGISTER" -u "$APP" >/dev/null 2>&1 || true
 
 if [ "${1:-}" = "--no-install" ]; then
   echo "Built: $APP"
@@ -58,5 +61,5 @@ fi
 rm -rf "/Applications/Archivador Skills.app"
 cp -R "$APP" /Applications/
 touch "/Applications/Archivador Skills.app"
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/Archivador Skills.app"
+"$LSREGISTER" -f "/Applications/Archivador Skills.app"
 echo "Installed: /Applications/Archivador Skills.app"

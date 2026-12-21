@@ -169,7 +169,7 @@ Con la app abierta, Claude escribe en segundo plano el resumen y la ficha de cad
 
 ```bash
 scripts/build.sh              # compila, firma e instala en /Applications
-scripts/build.sh --no-install # solo compila en build/
+scripts/build.sh --no-install # solo compila en build.noindex/
 scripts/release.sh            # binario universal + imagen de disco (.dmg) y appcast.xml en dist/
 python3 scripts/dev.py --fake # la interfaz en el navegador, con un Claude simulado
 ```
