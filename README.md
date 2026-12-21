@@ -80,6 +80,7 @@ Archivador Skills no es un visor de carpetas: Claude lee cada skill y escribe lo
 - **Barra lateral.** Solo lo esencial: Skills, Sistemas de skills y Espejo. Las categorías se despliegan al pulsar su título y «Ajustes» guarda lo demás (tu cuenta de Claude, volver a leer las carpetas). Se pliega con el botón junto a los semáforos o con ⌥⌘S.
 - **Portada.** Un buscador, un filtro por aplicación (Claude, ChatGPT, Grokbot) y las categorías en una barra que se queda fija arriba. Cada skill lleva su título y una frase escrita por Claude que dice para qué sirve.
 - **Pregunta por uso.** Escribe «¿qué skills uso para los vídeos de YouTube?» y pulsa Intro. Claude responde y te enseña los skills agrupados por aplicación y por superficie (Claude Code, Claude Cowork).
+- **Fichas por adelantado.** Tras leer tus carpetas, Claude prepara en segundo plano la ficha de cada skill y el dibujo de cada sistema, para que se abran al instante. Se guardan en tu Mac y solo se rehacen si el skill cambia. Se puede apagar en Ajustes › Fichas.
 - **Ficha de cada skill**, con tres pestañas:
   - **Descripción**: un README escrito por Claude (qué hace, cuándo usarlo, qué necesita, qué entrega).
   - **Cómo funciona el skill**: un diagrama elegido por Claude según el skill (flujo, secuencia, estados…), sobre una pizarra con notas que explican los pasos clave y una leyenda de colores. Se puede mover y ampliar; los botones −, + y «ajustar» están abajo a la derecha.

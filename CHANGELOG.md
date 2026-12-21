@@ -16,4 +16,5 @@
 - Carpeta de habilidades de Grokbot: admite documentos sueltos.
 - Sistemas de skills: la app detecta los skills que trabajan juntos; tercera pestaña en la ficha con el diagrama del sistema y skills que abren su ficha al pulsarlos.
 - Barra lateral como la de TeleProm, plegable: Skills, Sistemas de skills y Espejo; categorías desplegables y un botón «Ajustes» con la cuenta de Claude y las carpetas.
+- Fichas por adelantado: Claude prepara en segundo plano la ficha de cada skill y el dibujo de cada sistema, para que se abran al instante.
 - El inicio de sesión en Claude se hace sin mostrar el Terminal. Las barras de scroll no se dibujan.
