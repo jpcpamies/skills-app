@@ -1,0 +1,603 @@
+// Archivador Skills — a filing cabinet for your AI skills.
+//
+// The whole interface is a local web app (src/web) shown in a WKWebView. This file is
+// the native shell around it:
+// - window and menus;
+// - the bridge the web app calls (`webkit.messageHandlers.native.postMessage({cmd, …})`):
+//   saved settings and the cache of generated cards (JSON in Application Support),
+//   folder picking, listing and reading the skill folders, copying a skill into the
+//   user's folder;
+// - Claude: the app never talks to Anthropic itself and never sees credentials. It runs
+//   the Claude Code command (`claude -p`) that the user has installed and signed in to,
+//   and streams its answer back to the web app.
+//
+// Development helpers:
+//   ArchivadorSkills --snapshot out.png [--delay 2.5] [--eval "js"] [--state file.json] [--size 1240x820]
+// loads the app, optionally runs some JavaScript, prints window.__out, writes a PNG and quits.
+//   ARCHIVADOR_CLAUDE_BIN=/path/to/fake-claude   uses that executable instead of the real one.
+import AppKit
+import WebKit
+
+// MARK: - Paths and arguments
+
+let fm = FileManager.default
+let home = fm.homeDirectoryForCurrentUser.path
+
+func argument(_ name: String) -> String? {
+    let args = CommandLine.arguments
+    guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
+    return args[i + 1]
+}
+
+let supportDir: URL = {
+    let dir = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Archivador Skills")
+    try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    return dir
+}()
+
+/// Settings: the folders of each app, exclusions, model. One small JSON file.
+let stateURL: URL = argument("--state").map { URL(fileURLWithPath: $0) } ?? supportDir.appendingPathComponent("ajustes.json")
+
+/// What Claude wrote about each skill (summary, description, diagram). One JSON file per skill.
+let cacheDir: URL = {
+    let dir = stateURL.deletingLastPathComponent().appendingPathComponent(argument("--state") == nil ? "fichas" : "fichas-" + stateURL.deletingPathExtension().lastPathComponent)
+    try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    return dir
+}()
+
+/// Claude runs here, away from any project, so no project instructions leak into its answers.
+let workDir: URL = {
+    let dir = supportDir.appendingPathComponent("trabajo")
+    try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    return dir
+}()
+
+let webDir = Bundle.main.resourceURL!.appendingPathComponent("web")
+
+func expand(_ path: String) -> String {
+    if path == "~" { return home }
+    if path.hasPrefix("~/") { return home + String(path.dropFirst(1)) }
+    return path
+}
+
+/// Places where the apps keep what they have installed. Read-only for this app.
+let knownRoots: [String] = [
+    "~/.claude/skills",
+    "~/.claude/scheduled-tasks",
+    "~/.codex/skills",
+    "~/Documents/Claude/Scheduled",
+    "~/Library/Application Support/Claude/local-agent-mode-sessions/skills-plugin",
+].map(expand)
+
+// MARK: - Files
+
+func readText(_ url: URL, cap: Int) -> String? {
+    guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+    defer { try? handle.close() }
+    let data = handle.readData(ofLength: cap)
+    if let s = String(data: data, encoding: .utf8) { return s }
+    return String(decoding: data, as: UTF8.self)
+}
+
+/// The folders the user added, straight from the settings file.
+func userFolders() -> [String] {
+    guard let data = try? Data(contentsOf: stateURL),
+          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let folders = json["folders"] as? [String: Any] else { return [] }
+    return folders.values.flatMap { ($0 as? [String]) ?? [] }.map(expand)
+}
+
+/// The web app may only read inside the user's folders and the known install places.
+func isReadable(_ path: String) -> Bool {
+    let p = URL(fileURLWithPath: expand(path)).standardizedFileURL.path
+    return (knownRoots + userFolders()).contains { root in
+        let r = URL(fileURLWithPath: root).standardizedFileURL.path
+        return p == r || p.hasPrefix(r + "/")
+    }
+}
+
+let skippedNames: Set<String> = ["node_modules", "__pycache__", ".git", ".trash", ".backups", ".venv", "venv", "dist", "build"]
+
+/// Everything inside `root`, down to `depth` levels. Symbolic links are reported with
+/// where they point, and not followed.
+func tree(root: String, depth: Int) -> [String: Any] {
+    let rootURL = URL(fileURLWithPath: expand(root)).standardizedFileURL
+    var isDir: ObjCBool = false
+    guard fm.fileExists(atPath: rootURL.path, isDirectory: &isDir), isDir.boolValue else { return ["missing": true, "entries": [[String: Any]]()] }
+    var entries: [[String: Any]] = []
+    func walk(_ dir: URL, _ rel: String, _ level: Int) {
+        guard entries.count < 30000, let names = try? fm.contentsOfDirectory(atPath: dir.path) else { return }
+        for name in names.sorted() {
+            if name == ".DS_Store" || skippedNames.contains(name) { continue }
+            let url = dir.appendingPathComponent(name)
+            let r = rel.isEmpty ? name : rel + "/" + name
+            guard let attrs = try? fm.attributesOfItem(atPath: url.path) else { continue }
+            let type = attrs[.type] as? FileAttributeType
+            var entry: [String: Any] = ["rel": r, "mtime": ((attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0) * 1000]
+            if type == .typeSymbolicLink {
+                entry["link"] = url.resolvingSymlinksInPath().path
+                var d: ObjCBool = false
+                entry["dir"] = fm.fileExists(atPath: url.path, isDirectory: &d) && d.boolValue
+                entries.append(entry)
+            } else if type == .typeDirectory {
+                entry["dir"] = true
+                entries.append(entry)
+                if level < depth && !name.hasPrefix(".") { walk(url, r, level + 1) }
+            } else {
+                entry["dir"] = false
+                entry["size"] = (attrs[.size] as? NSNumber)?.intValue ?? 0
+                entries.append(entry)
+            }
+        }
+    }
+    walk(rootURL, "", 1)
+    return ["missing": false, "root": rootURL.path, "entries": entries]
+}
+
+// MARK: - Claude (through the user's own Claude Code)
+
+/// A GUI app starts with a bare PATH. The user's shell knows where `claude` and `node` live.
+let shellPath: String = {
+    let fallback = ["\(home)/.npm-global/bin", "\(home)/.local/bin", "\(home)/.claude/local", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/bin/zsh")
+    p.arguments = ["-ilc", "printf '\\n__PATH__%s__END__\\n' \"$PATH\""]
+    let out = Pipe()
+    p.standardOutput = out
+    p.standardError = FileHandle.nullDevice
+    p.standardInput = FileHandle.nullDevice
+    do { try p.run() } catch { return fallback }
+    let deadline = Date().addingTimeInterval(4)
+    while p.isRunning && Date() < deadline { usleep(30_000) }
+    if p.isRunning { p.terminate(); return fallback }
+    let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    if let a = text.range(of: "__PATH__"), let b = text.range(of: "__END__", range: a.upperBound..<text.endIndex) {
+        let found = String(text[a.upperBound..<b.lowerBound])
+        if !found.isEmpty { return found + ":" + fallback }
+    }
+    return fallback
+}()
+
+func locateClaude() -> String? {
+    if let forced = ProcessInfo.processInfo.environment["ARCHIVADOR_CLAUDE_BIN"], fm.isExecutableFile(atPath: forced) { return forced }
+    for dir in shellPath.split(separator: ":") {
+        let candidate = String(dir) + "/claude"
+        if fm.isExecutableFile(atPath: candidate) { return candidate }
+    }
+    return nil
+}
+
+func claudeEnvironment() -> [String: String] {
+    var env = ProcessInfo.processInfo.environment
+    env["PATH"] = shellPath
+    // The app uses the user's subscription login, never an API key that happens to be around.
+    env.removeValue(forKey: "ANTHROPIC_API_KEY")
+    env.removeValue(forKey: "CLAUDECODE")
+    return env
+}
+
+/// Runs a short command of the claude CLI and returns what it printed.
+func runClaude(_ args: [String], timeout: TimeInterval = 20) -> (code: Int32, out: String)? {
+    guard let bin = locateClaude() else { return nil }
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: bin)
+    p.arguments = args
+    p.environment = claudeEnvironment()
+    p.currentDirectoryURL = workDir
+    let out = Pipe()
+    p.standardOutput = out
+    p.standardError = out
+    p.standardInput = FileHandle.nullDevice
+    do { try p.run() } catch { return nil }
+    let deadline = Date().addingTimeInterval(timeout)
+    DispatchQueue.global().async { while p.isRunning && Date() < deadline { usleep(50_000) }; if p.isRunning { p.terminate() } }
+    let data = out.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    return (p.terminationStatus, String(decoding: data, as: UTF8.self))
+}
+
+/// One question to Claude. Text arrives in pieces through `onText`; `done` gets the whole answer.
+final class ClaudeRun {
+    let id: String
+    private let process = Process()
+    private var buffer = Data()
+    private var streamed = ""
+    private var final: [String: Any]?
+    private var errText = ""
+    private var finished = false
+    private let lock = NSLock()
+
+    init(id: String) { self.id = id }
+
+    func start(prompt: String, system: String, model: String, onText: @escaping (String) -> Void, done: @escaping ([String: Any]) -> Void) {
+        guard let bin = locateClaude() else { done(["ok": false, "error": "no-cli"]); return }
+        process.executableURL = URL(fileURLWithPath: bin)
+        process.arguments = ["-p", "--model", model, "--safe-mode", "--strict-mcp-config", "--tools", "", "--no-session-persistence",
+                             "--system-prompt", system, "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
+        process.environment = claudeEnvironment()
+        process.currentDirectoryURL = workDir
+        let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
+        process.standardInput = stdin
+        process.standardOutput = stdout
+        process.standardError = stderr
+
+        stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard let self, !data.isEmpty else { return }
+            self.lock.lock()
+            self.buffer.append(data)
+            var lines: [Data] = []
+            while let nl = self.buffer.firstIndex(of: 0x0A) {
+                lines.append(self.buffer.subdata(in: self.buffer.startIndex..<nl))
+                self.buffer.removeSubrange(self.buffer.startIndex...nl)
+            }
+            self.lock.unlock()
+            for line in lines { self.handle(line: line, onText: onText) }
+        }
+        stderr.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard let self, !data.isEmpty else { return }
+            self.lock.lock(); self.errText += String(decoding: data, as: UTF8.self); self.lock.unlock()
+        }
+        process.terminationHandler = { [weak self] p in
+            guard let self else { return }
+            stdout.fileHandleForReading.readabilityHandler = nil
+            stderr.fileHandleForReading.readabilityHandler = nil
+            let rest = stdout.fileHandleForReading.readDataToEndOfFile()
+            self.lock.lock(); self.buffer.append(rest); let tail = self.buffer; self.buffer = Data(); self.lock.unlock()
+            for line in tail.split(separator: 0x0A) { self.handle(line: Data(line), onText: onText) }
+            self.lock.lock()
+            let already = self.finished; self.finished = true
+            let final = self.final, streamed = self.streamed, err = self.errText
+            self.lock.unlock()
+            if already { return }
+            var reply: [String: Any]
+            if let final {
+                let text = (final["result"] as? String) ?? streamed
+                let isError = (final["is_error"] as? Bool) ?? false
+                reply = ["ok": !isError, "text": isError ? "" : text]
+                if isError { reply["error"] = classify(text) ; reply["detail"] = text }
+                if let usage = final["modelUsage"] as? [String: Any] { reply["models"] = Array(usage.keys) }
+            } else if p.terminationReason == .uncaughtSignal {
+                reply = ["ok": false, "error": "cancelled"]
+            } else {
+                let detail = err.isEmpty ? streamed : err
+                reply = ["ok": false, "error": classify(detail), "detail": String(detail.suffix(600))]
+            }
+            DispatchQueue.main.async { done(reply) }
+        }
+        do { try process.run() } catch {
+            lock.lock(); finished = true; lock.unlock()
+            done(["ok": false, "error": "no-cli", "detail": error.localizedDescription]); return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            stdin.fileHandleForWriting.write(prompt.data(using: .utf8) ?? Data())
+            try? stdin.fileHandleForWriting.close()
+        }
+        // No answer should take this long: stop it rather than leave it hanging.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 300) { [weak self] in self?.cancel() }
+    }
+
+    private func handle(line: Data, onText: @escaping (String) -> Void) {
+        guard !line.isEmpty, let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let type = obj["type"] as? String else { return }
+        if type == "stream_event", let event = obj["event"] as? [String: Any], let delta = event["delta"] as? [String: Any],
+           delta["type"] as? String == "text_delta", let text = delta["text"] as? String {
+            lock.lock(); streamed += text; let all = streamed; lock.unlock()
+            DispatchQueue.main.async { onText(all) }
+        } else if type == "result" {
+            lock.lock(); final = obj; lock.unlock()
+        }
+    }
+
+    func cancel() { if process.isRunning { process.interrupt(); DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) { if self.process.isRunning { self.process.terminate() } } } }
+}
+
+/// Turns the CLI's error text into the few cases the web app explains to the user.
+func classify(_ text: String) -> String {
+    let t = text.lowercased()
+    if t.contains("authenticate") || t.contains("auth login") || t.contains("not logged in") || t.contains("/login") || t.contains("oauth") || t.contains("sign in") { return "login" }
+    if t.contains("usage limit") || t.contains("rate limit") || t.contains("limit reached") { return "limit" }
+    if t.contains("model") && (t.contains("not found") || t.contains("not available") || t.contains("invalid")) { return "model" }
+    return "failed"
+}
+
+// MARK: - App
+
+final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
+    private var window: NSWindow!
+    private var webView: WKWebView!
+    private var runs: [String: ClaudeRun] = [:]
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        buildMenu()
+
+        let config = WKWebViewConfiguration()
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "native")
+        webView = WKWebView(frame: .zero, configuration: config)
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        if #available(macOS 13.3, *) { webView.isInspectable = true }
+
+        var size = NSSize(width: 1240, height: 820)
+        if let s = argument("--size")?.split(separator: "x").compactMap({ Double($0) }), s.count == 2 { size = NSSize(width: s[0], height: s[1]) }
+        window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                          backing: .buffered, defer: false)
+        window.title = "Archivador Skills"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.minSize = NSSize(width: 860, height: 560)
+        window.backgroundColor = .white
+        window.isReleasedWhenClosed = false
+        window.collectionBehavior.insert(.fullScreenPrimary)
+        window.contentView = webView
+        window.center()
+        if argument("--snapshot") == nil { window.setFrameAutosaveName("ArchivadorSkills.main") }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+
+        webView.loadFileURL(webDir.appendingPathComponent("index.html"), allowingReadAccessTo: webDir)
+        if let out = argument("--snapshot") { scheduleSnapshot(to: out) }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationWillTerminate(_ notification: Notification) { runs.values.forEach { $0.cancel() } }
+    func applicationDidBecomeActive(_ notification: Notification) { send(["type": "app-active"]) }
+
+    // MARK: Web → native
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let body = message.body as? [String: Any], let cmd = body["cmd"] as? String else {
+            replyHandler(nil, "bad message"); return
+        }
+        func background(_ work: @escaping () -> Any?) {
+            DispatchQueue.global(qos: .userInitiated).async {
+                let result = work()
+                DispatchQueue.main.async { replyHandler(result, nil) }
+            }
+        }
+        switch cmd {
+        case "state.load":
+            replyHandler((try? String(contentsOf: stateURL, encoding: .utf8)) ?? "", nil)
+
+        case "state.save":
+            guard let json = body["json"] as? String else { replyHandler(nil, "missing json"); return }
+            do { try json.write(to: stateURL, atomically: true, encoding: .utf8); replyHandler(true, nil) }
+            catch { replyHandler(nil, error.localizedDescription) }
+
+        case "cache.load":
+            background {
+                var all: [String: String] = [:]
+                for name in (try? fm.contentsOfDirectory(atPath: cacheDir.path)) ?? [] where name.hasSuffix(".json") {
+                    if let text = try? String(contentsOf: cacheDir.appendingPathComponent(name), encoding: .utf8) { all[String(name.dropLast(5))] = text }
+                }
+                return all
+            }
+
+        case "cache.save":
+            guard let key = body["key"] as? String, let json = body["json"] as? String,
+                  key.range(of: "^[A-Za-z0-9_-]{1,80}$", options: .regularExpression) != nil else { replyHandler(nil, "bad key"); return }
+            do { try json.write(to: cacheDir.appendingPathComponent(key + ".json"), atomically: true, encoding: .utf8); replyHandler(true, nil) }
+            catch { replyHandler(nil, error.localizedDescription) }
+
+        case "cache.clear":
+            for name in (try? fm.contentsOfDirectory(atPath: cacheDir.path)) ?? [] where name.hasSuffix(".json") {
+                try? fm.removeItem(at: cacheDir.appendingPathComponent(name))
+            }
+            replyHandler(true, nil)
+
+        case "folder.pick":
+            let panel = NSOpenPanel()
+            panel.canChooseDirectories = true
+            panel.canChooseFiles = false
+            panel.allowsMultipleSelection = false
+            panel.canCreateDirectories = true
+            panel.prompt = body["prompt"] as? String ?? "Elegir"
+            panel.message = body["message"] as? String ?? "Elige la carpeta donde guardas tus skills"
+            panel.beginSheetModal(for: window) { response in
+                replyHandler(response == .OK ? (panel.url?.path ?? NSNull()) as Any : NSNull(), nil)
+            }
+
+        case "fs.tree":
+            let root = body["root"] as? String ?? ""
+            let depth = body["depth"] as? Int ?? 5
+            guard isReadable(root) else { replyHandler(nil, "Carpeta fuera de las que has añadido."); return }
+            background { tree(root: root, depth: depth) }
+
+        case "fs.read":
+            let paths = body["paths"] as? [String] ?? []
+            let cap = min(body["cap"] as? Int ?? 200_000, 400_000)
+            background {
+                var out: [String: String] = [:]
+                for path in paths where isReadable(path) {
+                    if let text = readText(URL(fileURLWithPath: expand(path)), cap: cap) { out[path] = text }
+                }
+                return out
+            }
+
+        case "skill.archive":
+            // Copies an installed skill into the user's own folder. Never moves, never overwrites.
+            guard let from = body["from"] as? String, let to = body["to"] as? String, isReadable(from),
+                  userFolders().contains(where: { expand(to).hasPrefix(URL(fileURLWithPath: $0).standardizedFileURL.path + "/") }) else {
+                replyHandler(nil, "Destino fuera de tu carpeta de skills."); return
+            }
+            let source = URL(fileURLWithPath: expand(from)).resolvingSymlinksInPath()
+            let target = URL(fileURLWithPath: expand(to))
+            if fm.fileExists(atPath: target.path) { replyHandler(nil, "Ya existe una carpeta con ese nombre en el destino."); return }
+            do {
+                try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try fm.copyItem(at: source, to: target)
+                NSWorkspace.shared.activateFileViewerSelecting([target])
+                replyHandler(target.path, nil)
+            } catch { replyHandler(nil, error.localizedDescription) }
+
+        case "file.reveal":
+            if let path = body["path"] as? String {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: expand(path))])
+            }
+            replyHandler(true, nil)
+
+        case "url.open":
+            if let s = body["url"] as? String, let url = URL(string: s), ["https", "http", "claude"].contains(url.scheme ?? "") {
+                NSWorkspace.shared.open(url)
+            }
+            replyHandler(true, nil)
+
+        case "app.open":
+            // Brings one of the assistants' own apps to the front (to see a scheduled task, for instance).
+            let ids = ["claude": "com.anthropic.claudefordesktop", "chatgpt": "com.openai.chat"]
+            if let name = body["name"] as? String, let id = ids[name], let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
+                replyHandler(true, nil)
+            } else { replyHandler(false, nil) }
+
+        case "app.info":
+            let info = Bundle.main.infoDictionary ?? [:]
+            replyHandler(["version": info["CFBundleShortVersionString"] as? String ?? "", "statePath": stateURL.path, "cachePath": cacheDir.path, "home": home], nil)
+
+        case "clipboard.write":
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(body["text"] as? String ?? "", forType: .string)
+            replyHandler(true, nil)
+
+        case "claude.status":
+            background {
+                guard let bin = locateClaude() else { return ["installed": false] }
+                var result: [String: Any] = ["installed": true, "path": bin]
+                if let status = runClaude(["auth", "status"]), let start = status.out.firstIndex(of: "{"),
+                   let json = try? JSONSerialization.jsonObject(with: Data(status.out[start...].utf8)) as? [String: Any] {
+                    // Only what the app needs to explain itself: never the email or the organisation.
+                    result["loggedIn"] = json["loggedIn"] as? Bool ?? false
+                    result["method"] = json["authMethod"] as? String ?? ""
+                    result["plan"] = json["subscriptionType"] as? String ?? ""
+                }
+                return result
+            }
+
+        case "claude.login":
+            // Signing in happens in Claude Code itself, in the user's Terminal. This app only opens it.
+            let script = supportDir.appendingPathComponent("Conectar con Claude.command")
+            let text = "#!/bin/zsh -il\nclear\necho 'Archivador Skills · inicio de sesión en Claude'\necho\nclaude auth login\necho\necho 'Listo. Ya puedes cerrar esta ventana y volver a Archivador Skills.'\n"
+            do {
+                try text.write(to: script, atomically: true, encoding: .utf8)
+                try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+                NSWorkspace.shared.open(script)
+                replyHandler(true, nil)
+            } catch { replyHandler(nil, error.localizedDescription) }
+
+        case "claude.run":
+            guard let id = body["id"] as? String, let prompt = body["prompt"] as? String else { replyHandler(nil, "missing prompt"); return }
+            let run = ClaudeRun(id: id)
+            runs[id] = run
+            run.start(prompt: prompt, system: body["system"] as? String ?? "", model: body["model"] as? String ?? "claude-sonnet-5-5",
+                      onText: { [weak self] text in self?.send(["type": "claude-text", "id": id, "text": text]) },
+                      done: { [weak self] reply in self?.runs[id] = nil; replyHandler(reply, nil) })
+
+        case "claude.cancel":
+            if let id = body["id"] as? String { runs[id]?.cancel() }
+            replyHandler(true, nil)
+
+        default:
+            replyHandler(nil, "unknown command: \(cmd)")
+        }
+    }
+
+    // MARK: Native → web
+
+    private func send(_ message: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: message), let json = String(data: data, encoding: .utf8) else { return }
+        webView?.evaluateJavaScript("window.ASNative && window.ASNative.emit(\(json))", completionHandler: nil)
+    }
+
+    // Links never navigate the app away from its own page.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if let url = action.request.url, url.isFileURL, url.path.hasPrefix(webDir.path) { decisionHandler(.allow); return }
+        if action.navigationType == .linkActivated, let url = action.request.url, ["https", "http"].contains(url.scheme ?? "") {
+            NSWorkspace.shared.open(url)
+        }
+        decisionHandler(.cancel)
+    }
+
+    // MARK: Menu
+
+    private func buildMenu() {
+        let main = NSMenu()
+        func add(_ title: String, _ items: [NSMenuItem]) {
+            let item = NSMenuItem(); let menu = NSMenu(title: title)
+            items.forEach { menu.addItem($0) }
+            item.submenu = menu; main.addItem(item)
+        }
+        func item(_ title: String, _ action: Selector?, _ key: String = "", _ mods: NSEvent.ModifierFlags = [.command]) -> NSMenuItem {
+            let i = NSMenuItem(title: title, action: action, keyEquivalent: key); i.keyEquivalentModifierMask = mods; return i
+        }
+        add("Archivador Skills", [
+            item("Acerca de Archivador Skills", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            .separator(),
+            item("Ajustes…", #selector(openSettings), ","),
+            .separator(),
+            item("Ocultar Archivador Skills", #selector(NSApplication.hide(_:)), "h"),
+            item("Ocultar otros", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            .separator(),
+            item("Salir de Archivador Skills", #selector(NSApplication.terminate(_:)), "q"),
+        ])
+        add("Archivo", [
+            item("Buscar", #selector(focusSearch), "f"),
+            item("Volver a leer las carpetas", #selector(refresh), "r"),
+            .separator(),
+            item("Cerrar ventana", #selector(NSWindow.performClose(_:)), "w"),
+        ])
+        add("Edición", [
+            item("Deshacer", Selector(("undo:")), "z"),
+            item("Rehacer", Selector(("redo:")), "z", [.command, .shift]),
+            .separator(),
+            item("Cortar", #selector(NSText.cut(_:)), "x"),
+            item("Copiar", #selector(NSText.copy(_:)), "c"),
+            item("Pegar", #selector(NSText.paste(_:)), "v"),
+            item("Seleccionar todo", #selector(NSText.selectAll(_:)), "a"),
+        ])
+        add("Visualización", [
+            item("Pantalla completa", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+        ])
+        add("Ventana", [
+            item("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item("Zoom", #selector(NSWindow.performZoom(_:))),
+        ])
+        NSApp.mainMenu = main
+    }
+
+    @objc private func openSettings() { send(["type": "menu", "action": "settings"]) }
+    @objc private func focusSearch() { send(["type": "menu", "action": "search"]) }
+    @objc private func refresh() { send(["type": "menu", "action": "refresh"]) }
+
+    // MARK: Snapshot (development)
+
+    private func scheduleSnapshot(to path: String) {
+        let delay = Double(argument("--delay") ?? "") ?? 2.5
+        let js = argument("--eval")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            if let js { self.webView.evaluateJavaScript(js) { _, error in if let error { print("eval error: \(error)") } } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                self.webView.evaluateJavaScript("JSON.stringify(window.__out === undefined ? null : window.__out)") { out, _ in
+                    if let out = out as? String, out != "null" { print("out: \(out)") }
+                }
+                self.webView.takeSnapshot(with: nil) { image, error in
+                    if let tiff = image?.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+                       let png = rep.representation(using: .png, properties: [:]) {
+                        try? png.write(to: URL(fileURLWithPath: path))
+                        print("snapshot: \(path)")
+                    } else {
+                        print("snapshot failed: \(String(describing: error))")
+                    }
+                    NSApp.terminate(nil)
+                }
+            }
+        }
+    }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.regular)
+app.run()
