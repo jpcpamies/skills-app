@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.1.2 — 2026-12-21
+
+- Al abrir la app ya instalada se expulsa sola la imagen de disco de la instalación: mientras seguía montada, el Mac enseñaba la app dos veces al buscarla.
+
 ## 0.1.1 — 2026-12-21
 
 - La ventana se mueve arrastrando su borde superior, también a otra pantalla, y el doble clic ahí la amplía o la minimiza según los ajustes del Mac.
