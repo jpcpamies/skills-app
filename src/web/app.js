@@ -15,6 +15,7 @@
     }
     AS.home.render();
     AS.mirror.refresh();
+    AS.systems.refresh();
     if (openId) {
       const again = AS.data.skills.find((s) => s.id === openId);
       if (again) {

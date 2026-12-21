@@ -99,6 +99,8 @@
     link: '<path d="M8.6 11.4a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-.9.9M11.4 8.6a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l.9-.9"/>',
     stop: '<rect x="5.5" y="5.5" width="9" height="9" rx="2" fill="currentColor" stroke="none"/>',
     arrowUp: '<path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9"/>',
+    grid: '<rect x="3.2" y="3.2" width="5.6" height="5.6" rx="1.4"/><rect x="11.2" y="3.2" width="5.6" height="5.6" rx="1.4"/><rect x="3.2" y="11.2" width="5.6" height="5.6" rx="1.4"/><rect x="11.2" y="11.2" width="5.6" height="5.6" rx="1.4"/>',
+    mirror: '<path d="M10 2.8v14.4" stroke-dasharray="2 2.4"/><path d="M7.2 5.6 3 14.4h4.2zM12.8 5.6 17 14.4h-4.2z"/>',
   };
   AS.icon = (name, size = 18) =>
     h('span.ic', {
