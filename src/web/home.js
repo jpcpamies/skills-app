@@ -128,6 +128,8 @@
     const w = AS.ai.working;
     if (w.summaries) {
       statusEl.replaceChildren(h('span.pill.busy', AS.icon('spark', 14), `Claude resume tus skills · ${w.summaries.done}/${w.summaries.total}`));
+    } else if (w.prepare) {
+      statusEl.replaceChildren(h('span.pill.busy', { title: 'Claude lee cada skill y deja escrita su ficha, para que se abra al instante' }, AS.icon('spark', 14), `Claude prepara las fichas · ${w.prepare.done}/${w.prepare.total}`));
     } else if (w.cards > 0) {
       statusEl.replaceChildren(h('span.pill.busy', AS.icon('spark', 14), w.cards === 1 ? 'Claude escribe una ficha' : `Claude escribe ${w.cards} fichas`));
     } else statusEl.replaceChildren();

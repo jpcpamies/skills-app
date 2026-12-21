@@ -156,7 +156,6 @@
     const skills = AS.data.skills;
     const withSummary = skills.filter(AS.hasSummary).length;
     const withCard = skills.filter(AS.hasCard).length;
-    const pending = skills.filter((s) => !AS.hasCard(s));
     const auto = h('button.switch', {
       class: AS.state.autoSummaries ? 'on' : '',
       onclick: async () => {
@@ -166,26 +165,23 @@
         if (AS.state.autoSummaries) AS.app.summarize();
       },
     }, h('i'));
+    const prepare = h('button.switch', {
+      class: AS.state.autoCards ? 'on' : '',
+      onclick: async () => {
+        AS.state.autoCards = !AS.state.autoCards;
+        await AS.saveState();
+        render();
+        if (AS.state.autoCards) AS.app.prepare();
+      },
+    }, h('i'));
     return [
       h('h2', 'Fichas'),
-      h('p.set-intro', 'Claude escribe un resumen de cada skill y, al abrirlo, su descripción y su diagrama. Se guardan en este Mac y solo se rehacen si el skill cambia.'),
+      h('p.set-intro', 'Claude escribe un resumen de cada skill, su descripción y su diagrama. Se guardan en este Mac y solo se rehacen si el skill cambia.'),
       row('Resúmenes automáticos', `Al leer las carpetas, Claude resume los skills nuevos o cambiados. Hechos: ${withSummary} de ${skills.length}.`, auto),
       row(
-        'Descripciones y diagramas',
-        `Hechas: ${withCard} de ${skills.length}. Se escriben al abrir cada skill; también puedes pedirlas todas de una vez.`,
-        h(
-          'button.btn.small.outline',
-          {
-            class: pending.length ? '' : 'disabled',
-            onclick: async () => {
-              if (!pending.length) return;
-              if (!(await AS.confirm('Generar todas las fichas', `Claude va a leer ${AS.plural(pending.length, 'skill', 'skills')} y a escribir su descripción y su diagrama. Gasta uso de tu plan y puede tardar un buen rato; puedes seguir usando la app mientras.`, 'Generar'))) return;
-              settings.close && settings.close();
-              AS.app.makeAll(pending);
-            },
-          },
-          pending.length ? `Generar ${pending.length}` : 'Todo hecho',
-        ),
+        'Fichas por adelantado',
+        `Claude prepara en segundo plano la descripción y el diagrama de cada skill, y el dibujo de cada sistema, para que se abran al instante. Gasta uso de tu plan la primera vez. Hechas: ${withCard} de ${skills.length}.`,
+        prepare,
       ),
       row(
         'Borrar lo generado',

@@ -29,9 +29,51 @@
   };
 
   /** Summaries in the background, when the account works and the user wants them. */
-  app.summarize = () => {
-    if (!AS.state.autoSummaries || !AS.ai.usable() || !AS.data.skills.length) return;
-    AS.ai.summarizeMissing();
+  app.summarize = async () => {
+    if (!AS.ai.usable() || !AS.data.skills.length) return;
+    if (AS.state.autoSummaries) await AS.ai.summarizeMissing();
+    app.prepare();
+  };
+
+  /**
+   * Gets every skill and every system ready before you open it: Claude writes what is missing
+   * in the background, two at a time, after the summaries. What you open goes first.
+   */
+  const gaveUp = new Set(); // not again in this session: a card that failed once
+  app.prepare = async () => {
+    const ai = AS.ai;
+    if (ai.working.prepare || !AS.state.autoCards || !ai.usable()) return;
+    const todo = () => [
+      ...AS.data.skills.filter((s) => !AS.hasCard(s) && !gaveUp.has(s.key)).map((s) => ['skill', s.key]),
+      ...AS.data.systems.filter((y) => !AS.hasSystemCard(y) && !gaveUp.has(y.key)).map((y) => ['system', y.key]),
+    ];
+    const jobs = todo();
+    if (!jobs.length) return;
+    const work = (ai.working.prepare = { total: jobs.length, done: 0, stopped: false });
+    ai.changed();
+    const worker = async () => {
+      while (jobs.length && !work.stopped && AS.state.autoCards) {
+        const [kind, key] = jobs.shift();
+        // Looked up again each time: the folders may have been read anew meanwhile.
+        const it = kind === 'skill' ? AS.data.skills.find((s) => s.key === key) : AS.data.systems.find((y) => y.key === key);
+        try {
+          if (it && kind === 'skill' && !AS.hasCard(it)) await ai.makeCard(it);
+          if (it && kind === 'system' && !AS.hasSystemCard(it)) await ai.makeSystem(it);
+        } catch (e) {
+          gaveUp.add(key);
+          if (['login', 'no-cli', 'limit', 'model'].includes(e.code)) work.stopped = true;
+        }
+        work.done++;
+        ai.changed();
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    const stopped = work.stopped;
+    ai.working.prepare = null;
+    ai.changed();
+    AS.settings.refresh();
+    // Skills that arrived while this ran.
+    if (!stopped && AS.state.autoCards && todo().length) app.prepare();
   };
 
   app.addFolder = async (appId) => {
@@ -99,22 +141,6 @@
       app.summarize();
     } else AS.toast(AS.ai.message(AS.ai.status, AS.ai.detail));
     return ok;
-  };
-
-  /** Writes the cards of many skills, a few at a time. */
-  app.makeAll = async (skills) => {
-    AS.toast(`Claude va a escribir ${AS.plural(skills.length, 'ficha', 'fichas')}. Puedes seguir usando la app.`, 5000);
-    let failed = 0;
-    for (const skill of skills) {
-      if (!AS.ai.usable()) break;
-      try {
-        await AS.ai.makeCard(skill);
-      } catch (e) {
-        failed++;
-        if (['login', 'no-cli', 'limit', 'model'].includes(e.code)) break;
-      }
-    }
-    AS.toast(failed ? 'Fichas terminadas, con algunas sin escribir.' : 'Fichas terminadas.');
   };
 
   const redrawSoon = AS.debounce(() => {

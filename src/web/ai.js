@@ -37,7 +37,8 @@
 
   const waiting = [];
   let active = 0;
-  const MAX_ACTIVE = 2;
+  // Background work takes two at most (see app.prepare): one is always free for what you open.
+  const MAX_ACTIVE = 3;
   const streams = {};
   AS.native.on('claude-text', (m) => streams[m.id] && streams[m.id](m.text));
 
