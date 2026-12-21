@@ -1,6 +1,6 @@
 // Archivador Skills web app · the sidebar.
-// Always on screen, at the left of every view: where you are (skills, systems, mirror), the
-// categories of the list, and at the bottom the state of Claude and the settings.
+// At the left of every view, with as little as it can: where you are (skills, systems, mirror),
+// the categories folded away, and one button for Claude, the folders and the settings.
 (function () {
   const AS = window.AS;
   const h = AS.h;
@@ -28,12 +28,17 @@
   const item = (icon, label, count, active, onclick, title) =>
     h('button.side-item', { class: active ? 'active' : '', onclick, title: title || '' }, icon, h('span.side-label', label), count || count === 0 ? h('span.side-count', count) : null);
 
-  function claudeItem() {
+  const CLAUDE = { ok: 'Claude conectado', ready: 'Claude conectado', login: 'Iniciar sesión en Claude', 'no-cli': 'Falta Claude Code', limit: 'Límite de uso alcanzado', model: 'Modelo no disponible', failed: 'Claude no responde' };
+
+  /** Everything that is not a place to go lives behind one button: Claude, the folders, the settings. */
+  function settingsMenu(anchor) {
     const s = AS.ai.status;
-    const good = s === 'ok' || s === 'ready';
-    const text = { ok: 'Claude conectado', ready: 'Claude conectado', login: 'Iniciar sesión en Claude', 'no-cli': 'Falta Claude Code', limit: 'Límite de uso alcanzado', model: 'Modelo no disponible', failed: 'Claude no responde' }[s] || 'Claude';
-    const dot = h('span.side-dot', { class: good ? 'good' : s === 'unknown' ? '' : 'bad' });
-    return item(dot, text, null, false, () => (s === 'login' ? AS.app.login() : AS.settings.open('claude')), 'La cuenta con la que Claude lee y explica tus skills');
+    AS.menu(anchor, [
+      { label: CLAUDE[s] || 'Claude', icon: 'spark', onclick: () => (s === 'login' ? AS.app.login() : AS.settings.open('claude')) },
+      { label: 'Volver a leer las carpetas', icon: 'refresh', hint: '⌘R', onclick: () => AS.app.rescan(true) },
+      'sep',
+      { label: 'Abrir ajustes…', icon: 'gear', hint: '⌘,', onclick: () => AS.settings.open() },
+    ]);
   }
 
   side.render = () => {
@@ -43,26 +48,38 @@
     const here = current();
     const scroll = el.querySelector('.side-scroll');
     const top = scroll ? scroll.scrollTop : 0;
-    const unfiled = AS.data.skills.filter((s) => s.unfiled).length;
     const categories = AS.data.categories.filter((c) => c.id !== AS.UNFILED);
+    const open = !!AS.state.sideCats;
+    const s = AS.ai.status;
+    // Claude only shows up here when it needs you.
+    const warn = s === 'ok' || s === 'ready' || s === 'unknown' ? null : h('span.side-dot.bad', { title: CLAUDE[s] || '' });
+    const settings = h('button.side-item', { title: 'Claude, carpetas y ajustes', onclick: () => settingsMenu(settings) }, AS.icon('gear'), h('span.side-label', 'Ajustes'), warn);
     el.replaceChildren(
       h('div.side-top'),
       h('div.brand', AS.cube(24), 'Archivador Skills'),
       h(
         'div.side-scroll',
-        item(AS.icon('grid'), 'Skills', AS.data.skills.length || null, here === 'home', () => go('home')),
-        item(AS.icon('link'), 'Sistemas de skills', AS.data.systems.length || null, here === 'systems', () => go('systems'), 'Los skills que trabajan juntos'),
-        item(AS.icon('mirror'), 'Espejo', null, here === 'mirror', () => go('mirror'), 'Lo instalado en cada plataforma frente a lo guardado en tu repositorio'),
-        unfiled ? item(AS.icon('inbox'), 'Sin archivar', unfiled, here === 'unfiled', () => go('mirror', 'missing'), 'Skills instalados que no están en tu carpeta') : null,
-        categories.length ? h('div.side-head', 'Categorías') : null,
-        categories.map((c) => item(AS.icon('folder'), c.label, c.skills.length, false, () => go('category', c.id))),
+        item(AS.icon('grid'), 'Skills', null, here === 'home', () => go('home')),
+        item(AS.icon('link'), 'Sistemas de skills', null, here === 'systems', () => go('systems'), 'Los skills que trabajan juntos'),
+        item(AS.icon('mirror'), 'Espejo', null, here === 'mirror' || here === 'unfiled', () => go('mirror'), 'Lo instalado en cada plataforma frente a lo guardado en tu repositorio'),
+        categories.length
+          ? h(
+              'button.side-head',
+              {
+                class: open ? 'open' : '',
+                onclick: () => {
+                  AS.state.sideCats = !open;
+                  AS.saveState();
+                  side.render();
+                },
+              },
+              'Categorías',
+              AS.icon('chevron', 12),
+            )
+          : null,
+        open ? categories.map((c) => item(AS.icon('folder'), c.label, c.skills.length, false, () => go('category', c.id))) : null,
       ),
-      h(
-        'div.side-foot',
-        claudeItem(),
-        item(AS.icon('refresh'), 'Volver a leer las carpetas', null, false, () => AS.app.rescan(true), '⌘R'),
-        item(AS.icon('gear'), 'Ajustes', null, false, () => AS.settings.open(), '⌘,'),
-      ),
+      h('div.side-foot', settings),
     );
     el.querySelector('.side-scroll').scrollTop = top;
   };

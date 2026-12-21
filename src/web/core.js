@@ -151,7 +151,7 @@
     model: 'claude-sonnet-5-5',
     filter: 'all',
     autoSummaries: true,
-    welcomed: false, sideHidden: false,
+    welcomed: false, sideHidden: false, sideCats: false,
     layout: 'auto', // 'auto' | 'plataforma' | 'categoria'
     writeAllowed: [], // repositories where the user let the app create folders
   };
