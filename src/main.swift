@@ -256,6 +256,35 @@ final class ClaudeLogin {
     }
 }
 
+/// Invisible band along the top edge that behaves like the title bar the window hides:
+/// drag to move the window (to another screen too), double-click to zoom or minimise as the
+/// user set in System Settings. It leaves a gap for the page's sidebar button.
+final class TitleStrip: NSView {
+    static let height: CGFloat = 30
+    /// Where the page draws the button that folds the sidebar, beside the traffic lights.
+    static let gap: ClosedRange<CGFloat> = 80...118
+
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let inside = superview.map({ convert(point, from: $0) }), bounds.contains(inside) else { return nil }
+        return TitleStrip.gap.contains(inside.x) ? nil : self
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let window = window else { return }
+        if event.clickCount == 2 {
+            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") ?? "Maximize" {
+            case "Minimize": window.performMiniaturize(nil)
+            case "None": break
+            default: window.performZoom(nil)
+            }
+            return
+        }
+        window.performDrag(with: event)
+    }
+}
+
 /// One question to Claude. Text arrives in pieces through `onText`; `done` gets the whole answer.
 final class ClaudeRun {
     let id: String
@@ -405,7 +434,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         window.backgroundColor = .white
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert(.fullScreenPrimary)
-        window.contentView = webView
+        // The page fills the whole window, title bar included, so a web view alone would swallow
+        // every drag. A thin native strip on top gives back what the hidden title bar did.
+        let content = NSView(frame: NSRect(origin: .zero, size: size))
+        webView.frame = content.bounds
+        webView.autoresizingMask = [.width, .height]
+        content.addSubview(webView)
+        let strip = TitleStrip(frame: NSRect(x: 0, y: content.bounds.height - TitleStrip.height, width: content.bounds.width, height: TitleStrip.height))
+        strip.autoresizingMask = [.width, .minYMargin]
+        content.addSubview(strip)
+        window.contentView = content
+        // In full screen there is no window to move: the strip steps aside so clicks reach the page.
+        NotificationCenter.default.addObserver(forName: NSWindow.willEnterFullScreenNotification, object: window, queue: .main) { _ in strip.isHidden = true }
+        NotificationCenter.default.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main) { _ in strip.isHidden = false }
         window.center()
         if argument("--snapshot") == nil { window.setFrameAutosaveName("ArchivadorSkills.main") }
         window.makeKeyAndOrderFront(nil)
