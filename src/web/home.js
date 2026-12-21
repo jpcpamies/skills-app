@@ -65,6 +65,7 @@
           countEl,
           h('span.spacer'),
           statusEl,
+          h('button.btn.small.outline', { title: 'Lo instalado en cada plataforma frente a lo guardado en tu repositorio', onclick: () => AS.mirror.open() }, AS.icon('link', 15), 'Espejo'),
           h('button.iconbtn', { title: 'Volver a leer las carpetas (⌘R)', onclick: () => AS.app.rescan(true) }, AS.icon('refresh')),
           h('button.iconbtn', { title: 'Ajustes (⌘,)', onclick: () => AS.settings.open() }, AS.icon('gear')),
         ),
@@ -214,6 +215,7 @@
       AS.icon('inbox', 18),
       h('div.banner-text', h('b', `${AS.plural(cat.skills.length, 'skill instalado no está', 'skills instalados no están')} en tu carpeta.`), ' Guárdalos en ella para tenerlos todos bajo tu control.'),
       h('button.btn.small.outline', { onclick: () => jump(AS.UNFILED) }, 'Verlos'),
+      h('button.btn.small.primary', { onclick: () => AS.mirror.propose() }, 'Guardarlos…'),
     );
   }
 

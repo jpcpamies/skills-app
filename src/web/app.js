@@ -14,6 +14,7 @@
       AS.toast('No se han podido leer las carpetas: ' + (e.message || e));
     }
     AS.home.render();
+    AS.mirror.refresh();
     if (openId) {
       const again = AS.data.skills.find((s) => s.id === openId);
       if (again) {

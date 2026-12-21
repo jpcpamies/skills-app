@@ -147,6 +147,17 @@ def handle(cmd, a):
                 except OSError:
                     pass
         return out
+    if cmd == "skill.archive":
+        src, dst = os.path.realpath(expand(a["from"])), os.path.normpath(expand(a["to"]))
+        allowed = json.loads(STATE.read_text()).get("writeAllowed", []) if STATE.exists() else []
+        if not readable(a["from"]) or not any(dst.startswith(os.path.normpath(expand(r)) + "/") for r in allowed):
+            raise ValueError("No has dado permiso para escribir en esa carpeta.")
+        if os.environ.get("ARCHIVADOR_DEV_WRITE_ROOT"):  # tests: never touch the real repository
+            dst = os.environ["ARCHIVADOR_DEV_WRITE_ROOT"] + dst
+        if os.path.exists(dst):
+            raise ValueError("Ya existe una carpeta con ese nombre en el destino.")
+        shutil.copytree(src, dst, ignore=shutil.ignore_patterns(*SKIPPED, '.DS_Store'))
+        return dst
     if cmd == "claude.status":
         return {"installed": bool(CLAUDE), "path": CLAUDE or "", "loggedIn": True}
     if cmd == "claude.run":

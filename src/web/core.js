@@ -149,6 +149,8 @@
     filter: 'all',
     autoSummaries: true,
     welcomed: false,
+    layout: 'auto', // 'auto' | 'plataforma' | 'categoria'
+    writeAllowed: [], // repositories where the user let the app create folders
   };
   AS.state = JSON.parse(JSON.stringify(AS.DEFAULTS));
 

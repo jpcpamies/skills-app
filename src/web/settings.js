@@ -79,10 +79,28 @@
     });
     return [
       h('h2', 'Carpetas'),
-      h('p.set-intro', 'La app solo lee estas carpetas. Cada subcarpeta de primer nivel es una categoría y, dentro, cada carpeta con un SKILL.md es un skill.'),
+      h('p.set-intro', 'La app lee estas carpetas. Dentro, cada carpeta con un SKILL.md es un skill; las carpetas por encima dicen su plataforma, su superficie y su categoría (o solo la categoría).'),
       ...block('claude', 'Tu carpeta de skills de Claude. Si dentro hay una carpeta «ChatGPT» o «Grokbot», sus skills se cuentan en esa aplicación.'),
       ...block('chatgpt', 'Opcional: una carpeta aparte con tus skills de ChatGPT.'),
       ...block('grokbot', 'La carpeta donde guardas las habilidades de Grokbot. Vale un documento por habilidad.'),
+      h('h4', 'Tu repositorio'),
+      h('p.set-note', 'La primera carpeta de Claude es tu repositorio: ahí guarda la app los skills instalados que le faltan, cuando tú lo aceptas en el Espejo.'),
+      row(
+        'Organización',
+        'Cómo se archivan los skills que guardes a partir de ahora. Lo que ya tienes no se mueve.',
+        (() => {
+          const select = h('select.select', { onchange: async () => { AS.state.layout = select.value; await AS.saveState(); render(); } }, [['auto', 'Como esté la carpeta'], ['plataforma', 'Plataforma › superficie › categoría'], ['categoria', 'Solo por categoría']].map(([v, l]) => h('option', { value: v, selected: AS.state.layout === v ? '' : null }, l)));
+          select.value = AS.state.layout || 'auto';
+          return select;
+        })(),
+      ),
+      row(
+        'Permiso para escribir',
+        (AS.state.writeAllowed || []).includes(AS.repoRoot()) ? 'Concedido: la app puede crear carpetas nuevas en tu repositorio. No borra ni sobrescribe.' : 'Sin conceder. La app te lo pedirá la primera vez que guardes un skill.',
+        (AS.state.writeAllowed || []).includes(AS.repoRoot())
+          ? h('button.btn.small.outline', { onclick: async () => { AS.state.writeAllowed = AS.state.writeAllowed.filter((p) => p !== AS.repoRoot()); await AS.saveState(); render(); } }, 'Retirar')
+          : h('button.btn.small.outline', { class: AS.repoRoot() ? '' : 'disabled', onclick: async () => { await AS.allowWrite(); render(); } }, 'Conceder'),
+      ),
       h('h4', 'Carpetas que no se leen'),
       h('p.set-note', 'Nombres de carpeta separados por comas: lo que haya dentro no aparece en el archivador.'),
       exclude,

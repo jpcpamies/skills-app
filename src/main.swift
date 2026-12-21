@@ -87,6 +87,15 @@ func userFolders() -> [String] {
     return folders.values.flatMap { ($0 as? [String]) ?? [] }.map(expand)
 }
 
+/// The repositories where the user let the app create folders (asked once, in the app).
+func writableFolders() -> [String] {
+    guard let data = try? Data(contentsOf: stateURL),
+          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let list = json["writeAllowed"] as? [String] else { return [] }
+    let mine = Set(userFolders().map { URL(fileURLWithPath: $0).standardizedFileURL.path })
+    return list.map { URL(fileURLWithPath: expand($0)).standardizedFileURL.path }.filter { mine.contains($0) }
+}
+
 /// The web app may only read inside the user's folders and the known install places.
 func isReadable(_ path: String) -> Bool {
     let p = URL(fileURLWithPath: expand(path)).standardizedFileURL.path
@@ -418,17 +427,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         case "skill.archive":
             // Copies an installed skill into the user's own folder. Never moves, never overwrites.
-            guard let from = body["from"] as? String, let to = body["to"] as? String, isReadable(from),
-                  userFolders().contains(where: { expand(to).hasPrefix(URL(fileURLWithPath: $0).standardizedFileURL.path + "/") }) else {
-                replyHandler(nil, "Destino fuera de tu carpeta de skills."); return
+            // Only inside a repository the user gave write permission for.
+            guard let from = body["from"] as? String, let to = body["to"] as? String, isReadable(from) else {
+                replyHandler(nil, "No se puede leer ese skill."); return
+            }
+            let wanted = URL(fileURLWithPath: expand(to)).standardizedFileURL.path
+            guard writableFolders().contains(where: { wanted.hasPrefix($0 + "/") }) else {
+                replyHandler(nil, "No has dado permiso para escribir en esa carpeta."); return
             }
             let source = URL(fileURLWithPath: expand(from)).resolvingSymlinksInPath()
-            let target = URL(fileURLWithPath: expand(to))
+            let target = URL(fileURLWithPath: wanted)
             if fm.fileExists(atPath: target.path) { replyHandler(nil, "Ya existe una carpeta con ese nombre en el destino."); return }
             do {
                 try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try fm.copyItem(at: source, to: target)
-                NSWorkspace.shared.activateFileViewerSelecting([target])
+                // The record is the skill, not its tooling: drop environments and caches from the new copy.
+                if let walker = fm.enumerator(at: target, includingPropertiesForKeys: nil) {
+                    var junk: [URL] = []
+                    for case let url as URL in walker where skippedNames.contains(url.lastPathComponent) {
+                        junk.append(url); walker.skipDescendants()
+                    }
+                    for url in junk { try? fm.removeItem(at: url) }
+                }
+                if body["reveal"] as? Bool ?? false { NSWorkspace.shared.activateFileViewerSelecting([target]) }
                 replyHandler(target.path, nil)
             } catch { replyHandler(nil, error.localizedDescription) }
 
