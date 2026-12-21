@@ -77,7 +77,7 @@ Si tu carpeta ya está ordenada solo por categoría, la app la lee igual y sigue
 
 Archivador Skills no es un visor de carpetas: Claude lee cada skill y escribe lo que ves.
 
-- **Barra lateral.** Siempre a la vista: Skills, Sistemas de skills, Espejo, Sin archivar, tus categorías y, abajo, el estado de Claude y los Ajustes.
+- **Barra lateral.** Solo lo esencial: Skills, Sistemas de skills y Espejo. Las categorías se despliegan al pulsar su título y «Ajustes» guarda lo demás (tu cuenta de Claude, volver a leer las carpetas). Se pliega con el botón junto a los semáforos o con ⌥⌘S.
 - **Portada.** Un buscador, un filtro por aplicación (Claude, ChatGPT, Grokbot) y las categorías en una barra que se queda fija arriba. Cada skill lleva su título y una frase escrita por Claude que dice para qué sirve.
 - **Pregunta por uso.** Escribe «¿qué skills uso para los vídeos de YouTube?» y pulsa Intro. Claude responde y te enseña los skills agrupados por aplicación y por superficie (Claude Code, Claude Cowork).
 - **Ficha de cada skill**, con tres pestañas:
