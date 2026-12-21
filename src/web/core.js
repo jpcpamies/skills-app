@@ -121,18 +121,6 @@
       </svg>`,
     });
 
-  /** The mark of the app: the same building brick as its icon. */
-  AS.brick = (size = 26) =>
-    h('span.ic', {
-      html: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none">
-        <path d="M4 9.2 12 13.2v6.6L4 15.8Z" fill="#8B7BF5"/>
-        <path d="M12 13.2 20 9.2v6.6l-8 4Z" fill="#4F55EE"/>
-        <path d="M12 5.2 20 9.2 12 13.2 4 9.2Z" fill="#B4A5FF"/>
-        <ellipse cx="12" cy="7.2" rx="2.5" ry="1.25" fill="#7E6FF2"/><rect x="9.5" y="5.9" width="5" height="1.3" fill="#7E6FF2"/><ellipse cx="12" cy="5.9" rx="2.5" ry="1.25" fill="#D2C8FF"/><ellipse cx="16" cy="9.2" rx="2.5" ry="1.25" fill="#7E6FF2"/><rect x="13.5" y="7.8999999999999995" width="5" height="1.3" fill="#7E6FF2"/><ellipse cx="16" cy="7.8999999999999995" rx="2.5" ry="1.25" fill="#D2C8FF"/><ellipse cx="8" cy="9.2" rx="2.5" ry="1.25" fill="#7E6FF2"/><rect x="5.5" y="7.8999999999999995" width="5" height="1.3" fill="#7E6FF2"/><ellipse cx="8" cy="7.8999999999999995" rx="2.5" ry="1.25" fill="#D2C8FF"/><ellipse cx="12" cy="11.2" rx="2.5" ry="1.25" fill="#7E6FF2"/><rect x="9.5" y="9.899999999999999" width="5" height="1.3" fill="#7E6FF2"/><ellipse cx="12" cy="9.899999999999999" rx="2.5" ry="1.25" fill="#D2C8FF"/>
-        <path d="M4 9.2 12 13.2 20 9.2M12 13.2v6.6" stroke="#fff" stroke-opacity=".9" stroke-width=".75" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>`,
-    });
-
   // ---------- native bridge ----------
 
   const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native;
