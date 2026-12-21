@@ -9,4 +9,8 @@
 - Ficha del skill con dos pestañas: «Descripción» (README) y «Cómo funciona el skill» (diagrama Mermaid sobre pizarra, con notas, leyenda y zoom).
 - Etiquetas de Claude Code y Claude Cowork, y aviso «Programada» con la tarea que usa el skill.
 - Aviso de skills instalados que no están en la carpeta del usuario, con «Guardar en mi carpeta».
+- Espejo: lo instalado en Claude Code, Claude Cowork y Codex frente a lo guardado en el repositorio del usuario.
+- Propuesta para guardar de una vez los skills instalados que faltan, con la categoría propuesta por Claude.
+- Repositorio organizado por plataforma, superficie y categoría; la organización solo por categoría se sigue leyendo.
+- Permiso de escritura: la app lo pide una vez antes de crear carpetas y se puede retirar en Ajustes.
 - Carpeta de habilidades de Grokbot: admite documentos sueltos.

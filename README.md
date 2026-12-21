@@ -5,8 +5,8 @@
 <h1 align="center">Archivador Skills</h1>
 
 <p align="center">
-  Todos tus skills de Claude, ChatGPT y Grokbot en un solo sitio.<br>
-  Claude los resume, te explica cómo funcionan con un diagrama y responde a «¿qué skill tengo para…?».
+  Recupera el control de tus skills.<br>
+  Todo lo que tienes instalado en Claude, ChatGPT y Grokbot, guardado y ordenado en un único sitio: tu carpeta.
 </p>
 
 <p align="center">
@@ -15,9 +15,67 @@
 
 ---
 
-## Qué hace
+## Por qué existe
 
-Archivador Skills lee las carpetas donde guardas tus skills y te las enseña ordenadas por categoría. No es un visor de carpetas: Claude lee cada skill y escribe lo que ves.
+Los skills se pierden de vista enseguida. Instalas uno en Claude Code, otro en Claude Cowork, un tercero en Codex, y al cabo de unos meses ya no sabes cuáles tienes, dónde está cada uno ni qué hace. Es normal: cada plataforma los guarda en su propio sitio y ninguna te enseña el conjunto.
+
+Archivador Skills te devuelve ese control con una idea sencilla: **tu repositorio manda**. Tu repositorio es una carpeta de tu Mac (mejor si es un repositorio de Git) donde vive una copia de cada skill, ordenada por plataforma, superficie y categoría. La app compara esa carpeta con lo que cada plataforma tiene instalado, te enseña las diferencias y te propone guardar lo que falta.
+
+Con todo en un sitio y bien ordenado puedes entender lo que tienes, ver qué skill depende de cuál y construir sistemas con IA más sólidos sobre una base que controlas.
+
+## El espejo
+
+El **Espejo** pone frente a frente lo instalado y lo guardado. Una fila por skill y una columna por sitio:
+
+| Skill | Tu repositorio | Claude Code | Claude Cowork | ChatGPT · Codex | Grokbot |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Guion de YouTube | ✓ | ✓ | ✓ | | |
+| Handoff | **Falta** | ✓ | — | | |
+| Maquetador de documentos | ✓ | — | — | ✓ | |
+
+De un vistazo ves tres cosas:
+
+- **Faltan en tu repositorio**: skills instalados en una plataforma que no tienes guardados. Son los que se pierden.
+- **En los dos sitios**: instalados y guardados. Bajo control.
+- **Solo en tu repositorio**: guardados, pero no instalados en ninguna plataforma.
+
+### Guardar lo que falta
+
+Cuando la app encuentra skills instalados que no están en tu repositorio, **te propone crear su carpeta**. Tú decides:
+
+1. La app lista los skills que faltan y dónde está instalado cada uno.
+2. Claude lee cada skill y propone su categoría, usando las que ya tienes. Puedes cambiarla o escribir una nueva.
+3. Ves la ruta exacta donde se creará cada carpeta y desmarcas los que no quieras.
+4. Al aceptar, la app copia cada skill a tu repositorio.
+
+La app **pide permiso antes de escribir** en tu carpeta, una vez, y puedes retirarlo en Ajustes. Solo crea carpetas nuevas: no borra, no mueve y no sobrescribe nada, y lo instalado en cada plataforma se queda como está.
+
+### Tu repositorio, ordenado como una base de datos
+
+Los skills que guarda la app se archivan por **plataforma › superficie › categoría**:
+
+```
+mis-skills/
+├── claude/
+│   ├── claude-code/
+│   │   ├── desarrollo-web/
+│   │   │   └── revisar-pull-request/SKILL.md
+│   │   └── youtube-y-video/
+│   ├── claude-cowork/
+│   │   └── documentos/
+│   └── compartidos/          ← sirven en Claude Code y en Cowork
+├── chatgpt/
+│   └── codex/
+│       └── documentos/
+└── grokbot/
+    └── correo/
+```
+
+Si tu carpeta ya está ordenada solo por categoría, la app la lee igual y sigue guardando así hasta que elijas la otra forma en Ajustes › Carpetas. Lo que ya tienes no se mueve nunca solo.
+
+## Y además, te los explica
+
+Archivador Skills no es un visor de carpetas: Claude lee cada skill y escribe lo que ves.
 
 - **Portada.** Un buscador, un filtro por aplicación (Claude, ChatGPT, Grokbot) y las categorías en una barra que se queda fija arriba. Cada skill lleva su título y una frase escrita por Claude que dice para qué sirve.
 - **Pregunta por uso.** Escribe «¿qué skills uso para los vídeos de YouTube?» y pulsa Intro. Claude responde y te enseña los skills agrupados por aplicación y por superficie (Claude Code, Claude Cowork).
@@ -25,9 +83,6 @@ Archivador Skills lee las carpetas donde guardas tus skills y te las enseña ord
   - **Descripción**: un README escrito por Claude (qué hace, cuándo usarlo, qué necesita, qué entrega).
   - **Cómo funciona el skill**: un diagrama elegido por Claude según el skill (flujo, secuencia, estados…), sobre una pizarra con notas que explican los pasos clave y una leyenda de colores. Se puede mover y ampliar; los botones −, + y «ajustar» están abajo a la derecha.
 - **Dónde se usa.** Bajo el nombre, la etiqueta de Claude Code, Claude Cowork o ambos. Si el skill forma parte de una tarea programada, aparece «Programada»: al pasar el ratón dice cuál y permite abrirla.
-- **Sin archivar.** Si Claude o ChatGPT tienen instalado un skill que no está en tu carpeta, la app lo avisa y te deja guardarlo en la categoría que elijas (lo copia; no mueve ni borra nada).
-
-La app solo lee tus carpetas. Lo único que escribe en ellas es la copia de un skill cuando pulsas «Guardar en mi carpeta».
 
 ## Requisitos
 
@@ -51,9 +106,10 @@ La app todavía no está firmada con un certificado de desarrollador de Apple, a
 
 ## Primeros pasos
 
-1. **Elige tu carpeta de skills.** La app espera una subcarpeta por categoría y, dentro, una carpeta por skill con su `SKILL.md`.
+1. **Elige tu repositorio de skills.** Es la carpeta donde quieres tenerlo todo. Puede estar vacía o tener ya tus skills (una carpeta por skill con su `SKILL.md`, dentro de carpetas de categoría).
 2. **Conecta Claude.** Si la app dice que falta iniciar sesión, pulsa **Iniciar sesión**: se abre el Terminal con `claude auth login`. Al terminar, vuelve y pulsa **Ya he iniciado sesión**.
-3. **Añade ChatGPT y Grokbot** si los usas, en Ajustes › Carpetas. Para Grokbot vale una carpeta de documentos sueltos (`.md` o `.txt`): cada uno cuenta como una habilidad.
+3. **Abre el Espejo** (botón arriba a la derecha) y guarda en tu repositorio lo que tengas instalado y te falte.
+4. **Añade ChatGPT y Grokbot** si los usas, en Ajustes › Carpetas. Para Grokbot vale una carpeta de documentos sueltos (`.md` o `.txt`): cada uno cuenta como una habilidad.
 
 Claude escribe los resúmenes al abrir la app y la ficha de cada skill la primera vez que lo abres. Todo queda guardado y solo se rehace si el skill cambia.
 
@@ -66,6 +122,9 @@ Claude escribe los resúmenes al abrir la app y la ficha de cada skill la primer
 
 ## Límites conocidos
 
+- **Qué plataformas ve el espejo.** Claude Code, los skills de tu cuenta que usa Claude Cowork y Codex, porque dejan sus skills en el Mac. «ChatGPT Work» no los deja, así que no aparece. Grokbot lee sus habilidades de la carpeta que le indiques.
+- **Del repositorio a las plataformas.** La app guarda en tu repositorio lo instalado; todavía no instala en una plataforma lo que solo está en el repositorio, ni avisa si una copia ha cambiado respecto a la otra.
+- **Reordenar lo que ya tienes.** La app no mueve los skills que ya están en tu carpeta: otras herramientas pueden depender de esas rutas.
 - **Abrir una tarea programada.** Claude no ofrece un enlace directo a una tarea concreta: la app abre Claude y te dice cuál buscar en «Programadas».
 - **Qué skill usa cada tarea** se deduce del texto de la tarea y de los skills que encadena; puede faltar alguno si no se nombra.
 - **Superficie (Code o Cowork).** La decide Claude al leer el skill; si no lo ha leído aún, la app se guía por dónde está instalado.
