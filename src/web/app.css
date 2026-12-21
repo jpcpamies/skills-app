@@ -24,6 +24,9 @@
 }
 
 * { box-sizing: border-box; }
+/* Scrolling stays; its bars are never drawn. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg); }
 body { user-select: none; -webkit-user-select: none; cursor: default; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: default; text-align: inherit; }
@@ -397,3 +400,11 @@ button.m-row.missing:hover { background: #fff4de; }
 .dialog.login .spinner { margin: 0 auto 14px; }
 .dialog.login .dialog-text { margin: 0 auto; max-width: 400px; }
 .dialog.login .dialog-actions { justify-content: center; }
+
+/* ---------- folding the sidebar ---------- */
+
+.side-toggle { position: fixed; left: 84px; top: 11px; z-index: 40; width: 30px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #6e6e73; }
+.side-toggle:hover { background: rgba(0, 0, 0, 0.06); color: #111; }
+:root.side-off { --side-w: 0px; }
+.side-off .side { display: none; }
+@media (max-width: 860px) { .side-toggle { display: none; } }

@@ -39,6 +39,7 @@
   side.render = () => {
     const el = root();
     if (!el) return;
+    side.apply();
     const here = current();
     const scroll = el.querySelector('.side-scroll');
     const top = scroll ? scroll.scrollTop : 0;
@@ -66,6 +67,26 @@
     el.querySelector('.side-scroll').scrollTop = top;
   };
 
+  /** Folds the sidebar away, or brings it back. The choice is remembered. */
+  side.toggle = (hidden) => {
+    AS.state.sideHidden = hidden === undefined ? !AS.state.sideHidden : !!hidden;
+    AS.saveState();
+    side.apply();
+  };
+  side.apply = () => {
+    const off = !!(AS.state && AS.state.sideHidden);
+    document.documentElement.classList.toggle('side-off', off);
+    if (toggleBtn) toggleBtn.title = (off ? 'Mostrar' : 'Ocultar') + ' la barra lateral (⌥⌘S)';
+  };
+  // One button, always in the same place beside the window's traffic lights.
+  const toggleBtn = h('button.side-toggle', { onclick: () => side.toggle() }, AS.icon('sidebar', 18));
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey && e.altKey && e.code === 'KeyS') {
+      e.preventDefault();
+      side.toggle();
+    }
+  });
+
   const soon = AS.debounce(() => side.render(), 60);
   AS.ai.onChange(soon);
   // A view that opens or closes by itself (its own back button) changes what is active here.
@@ -75,6 +96,7 @@
       const view = document.getElementById(id);
       if (view) watch.observe(view, { attributes: true, attributeFilter: ['class'] });
     }
+    document.body.append(toggleBtn);
     side.render();
   });
 })();
