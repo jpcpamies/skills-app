@@ -133,6 +133,12 @@ La app todavía no está firmada con un certificado de desarrollador de Apple, a
 
 En macOS 14 o anterior es más corto: clic derecho sobre Archivador Skills en Aplicaciones, **Abrir**, y otra vez **Abrir** en el aviso.
 
+### Actualizaciones
+
+La app busca una versión nueva al abrirse y una vez al día. Si la hay, enseña sus novedades y un botón **Instalar actualización**: la descarga, sustituye la app y la vuelve a abrir, sin perder ajustes ni fichas. También se puede pedir a mano en el menú **Archivador Skills › Buscar actualizaciones…** o en **Ajustes › Acerca de**.
+
+De esto se encarga [Sparkle](https://sparkle-project.org) (licencia MIT), que comprueba la firma de cada versión antes de instalarla. Como la app no está firmada con un certificado de Apple, tras actualizar macOS puede volver a pedir permiso para leer tus carpetas.
+
 ## Primeros pasos
 
 1. **Elige tu repositorio de skills.** Es la carpeta donde quieres tenerlo todo. Puede estar vacía o tener ya tus skills (una carpeta por skill con su `SKILL.md`, dentro de carpetas de categoría).
@@ -164,13 +170,14 @@ Con la app abierta, Claude escribe en segundo plano el resumen y la ficha de cad
 ```bash
 scripts/build.sh              # compila, firma e instala en /Applications
 scripts/build.sh --no-install # solo compila en build/
-scripts/release.sh            # binario universal + imagen de disco (.dmg) en dist/
+scripts/release.sh            # binario universal + imagen de disco (.dmg) y appcast.xml en dist/
 python3 scripts/dev.py --fake # la interfaz en el navegador, con un Claude simulado
 ```
 
 - `src/main.swift`: la app nativa (ventana, menús, lectura de carpetas, llamada a `claude`).
 - `src/web/`: la interfaz (HTML, CSS y JavaScript sin dependencias, más Mermaid para los diagramas).
+- `scripts/sparkle.sh`: trae Sparkle a `vendor/` la primera vez (versión y huella fijadas); `scripts/appcast.py` escribe el aviso de versión nueva que leen las apps instaladas.
 - `scripts/fake-claude`: sustituto de `claude` para probar sin cuenta (`ARCHIVADOR_CLAUDE_BIN=scripts/fake-claude`).
 - `ARCHIVADOR_HOME=<carpeta>`: hace que la app lea lo instalado de esa carpeta en vez de tu carpeta de usuario, para demos y capturas con una biblioteca de ejemplo.
 
-Archivador Skills no es un producto de Anthropic ni está avalado por ella. Los diagramas se dibujan con [Mermaid](https://mermaid.js.org) (licencia MIT).
+Archivador Skills no es un producto de Anthropic ni está avalado por ella. Los diagramas se dibujan con [Mermaid](https://mermaid.js.org) y las actualizaciones las hace [Sparkle](https://sparkle-project.org) (ambos con licencia MIT).
