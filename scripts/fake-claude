@@ -48,7 +48,6 @@ def summaries():
 def card():
     name = (re.search(r"^SKILL: (\S+)", prompt, re.M) or [None, "skill"])[1]
     t = title(name)
-    direction = "LR" if len(name) % 2 == 0 else "TD"
     return f"""<<<DESCRIPCION>>>
 # {t}
 
@@ -81,88 +80,35 @@ Cuando digas «prepara {t.lower()}» o señales una carpeta con material en brut
 No sobrescribe nada: si el archivo existe, crea otro con sufijo.
 
 <<<DIAGRAMA>>>
-tipo: flowchart
-titulo: Del material en bruto al resultado archivado
-```mermaid
-flowchart {direction}
-  IN["Carpeta con<br/>material en bruto"]:::io
-  subgraph F1["Fase 1 · Preparar"]
-    A1["Leer la carpeta"]:::f1
-    A2["Ordenar por fecha"]:::f1
-  end
-  subgraph F2["Fase 2 · Entender"]
-    B1["Transcribir y depurar"]:::f2
-    D1{{"¿Falta algún dato?"}}:::f2
-    H1["Te pregunta<br/>lo que falta"]:::humano
-  end
-  subgraph F3["Fase 3 · Entregar"]
-    C1["Escribir la nota"]:::f3
-    X1["Subir a NotebookLM"]:::ext
-    C2["Registrar en el CSV"]:::f3
-  end
-  OUT["Nota depurada<br/>y registro"]:::io
-  IN --> A1 --> A2 --> B1 --> D1
-  D1 -->|"sí"| H1 --> C1
-  D1 -->|"no"| C1
-  C1 --> X1 --> C2 --> OUT
-```
-leyenda:
-f1 | Fase 1 · Preparar el material
-f2 | Fase 2 · Entender qué hay
-f3 | Fase 3 · Entregar y registrar
-io | Archivos y carpetas
-humano | Tú decides
-ext | Servicio externo
-notas:
-A2 | Ordena por la fecha original del archivo, no por la del día en que se copia.
-H1 | Solo pregunta si falta algo que cambie el resultado; si no, sigue sin parar.
-X1 | Si NotebookLM no responde, lo deja pendiente y lo dice en el informe final.
-OUT | Nunca sobrescribe: si el archivo existe, crea otro con sufijo.
+titulo: Del material en bruto a la nota archivada
+fase: 📥 | Recoge | Lee la carpeta y ordena lo que encuentra por su fecha original
+fase: 🧠 | Entiende | Escucha cada grabación y la pasa a texto limpio y ordenado
+fase: ✍️ | Escribe | Redacta una nota clara con lo importante y lo que queda pendiente
+fase: 📦 | Guarda | Deja la nota en su sitio y apunta qué ha hecho
 <<<FIN>>>"""
+
+
+def diagram_only():
+    return card()[card().index("<<<DIAGRAMA>>>"):]
 
 
 def system():
     refs = re.findall(r"^=== \[(K\d+)\] (\S+)", prompt, re.M)
     has_task = "TAREA PROGRAMADA QUE LO PONE EN MARCHA" in prompt
-    lines = ["flowchart LR"]
+    emojis = ["📥", "🧠", "✍️", "📦", "🚀", "🔎", "🧹"]
+    steps = []
     if has_task:
-        lines.append('  T["Tarea programada"]:::tarea')
-    lines.append('  IN["Material de entrada"]:::io')
-    half = max(1, (len(refs) + 1) // 2)
-    lines.append('  subgraph F1["Fase 1 · Preparar"]')
-    for ref, name in refs[:half]:
-        lines.append(f'    {ref}["{title(name)}"]:::f1')
-    lines.append("  end")
-    if refs[half:]:
-        lines.append('  subgraph F2["Fase 2 · Entregar"]')
-        for ref, name in refs[half:]:
-            lines.append(f'    {ref}["{title(name)}"]:::f2')
-        lines.append("  end")
-    lines.append('  OUT["Resultado archivado"]:::io')
-    first = refs[0][0]
-    if has_task:
-        lines.append(f"  T --> {first}")
-    lines.append(f"  IN --> {first}")
-    for (a, _), (b, _) in zip(refs, refs[1:]):
-        lines.append(f'  {a} -->|"pasa el resultado"| {b}')
-    lines.append(f"  {refs[-1][0]} --> OUT")
-    code = "\n".join(lines)
-    legend = ("tarea | Tarea programada\n" if has_task else "") + "f1 | Fase 1 · Preparar\n" + ("f2 | Fase 2 · Entregar\n" if refs[half:] else "") + "io | Lo que entra y lo que sale"
+        steps.append("paso: T | ⏰ | Arranca sola cada semana y pone en marcha el primer skill")
+    for i, (ref, name) in enumerate(refs[:6]):
+        steps.append(f"paso: {ref} | {emojis[i % len(emojis)]} | Hace su parte del trabajo y deja el resultado listo para el siguiente")
+    code = "\n".join(steps)
     return f"""<<<SISTEMA>>>
 nombre: Sistema de {title(refs[0][1]).lower()}
 resumen: Encadena {len(refs)} skills para llevar el material de entrada hasta el resultado archivado, sin llamar a Claude de verdad.
 
 <<<DIAGRAMA>>>
-tipo: flowchart
-titulo: Cómo se reparten el trabajo {len(refs)} skills
-```mermaid
+titulo: Cómo se pasan el trabajo {len(refs)} skills
 {code}
-```
-leyenda:
-{legend}
-notas:
-{first} | Es el que arranca la cadena; los demás trabajan sobre lo que él deja.
-{refs[-1][0]} | Se puede usar suelto cuando el material ya está preparado.
 <<<FIN>>>"""
 
 
@@ -194,6 +140,8 @@ elif "<<<CATEGORIAS>>>" in prompt:
     is_error = False
 elif "<<<SISTEMA>>>" in prompt:
     text, is_error = system(), False
+elif "devuelve solo este bloque" in prompt:
+    text, is_error = diagram_only(), False
 elif "<<<DESCRIPCION>>>" in prompt:
     text, is_error = card(), False
 elif "<<<RESPUESTA>>>" in prompt:

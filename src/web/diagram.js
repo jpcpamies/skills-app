@@ -1,26 +1,20 @@
-// Archivador Skills web app · diagram: «Cómo funciona el skill».
-//
-// Claude writes a Mermaid diagram plus a legend and a few notes. This file draws the
-// Mermaid on a dotted board you can pan and zoom, colours the phases, and lays the notes
-// around it like sticky notes tied to the step they explain.
+// Archivador Skills web app · the diagram board.
+// A diagram is a handful of phases, told as cards in a row: Mermaid lays the cards and the arrows
+// out, and the board gives them their modelling-clay look. It can be dragged and zoomed.
 (function () {
   const AS = window.AS;
   const h = AS.h;
 
-  /** Colours of the classes Claude may give to a node. The legend uses the same ones. */
-  const CLASSES = {
-    f1: { fill: '#efecff', stroke: '#6d5cf6' },
-    f2: { fill: '#e4efff', stroke: '#3b82f6' },
-    f3: { fill: '#e3f6ea', stroke: '#1f9d63' },
-    f4: { fill: '#fde9d9', stroke: '#e07a2f' },
-    f5: { fill: '#ffe6ee', stroke: '#d9477a' },
-    f6: { fill: '#e0f5f7', stroke: '#1593a5' },
-    io: { fill: '#ffffff', stroke: '#8a8a8e', dash: '5 4' },
-    humano: { fill: '#fff4cf', stroke: '#d39a00' },
-    ext: { fill: '#f1f1f3', stroke: '#8a8a8e' },
-    tarea: { fill: '#2b2b2e', stroke: '#0d0d0d', color: '#ffffff' },
-  };
-  const TYPE_LABELS = { flowchart: 'Diagrama de flujo', graph: 'Diagrama de flujo', sequence: 'Diagrama de secuencia', state: 'Diagrama de estados', mindmap: 'Mapa mental', journey: 'Recorrido', timeline: 'Línea de tiempo' };
+  /** The clay colours, one per card in turn: the body, its shaded edge and the ink on it. */
+  const CLAY = [
+    { fill: '#b9a4ff', edge: '#8468e6', ink: '#221747' },
+    { fill: '#8fc6ff', edge: '#4f8fdc', ink: '#0d2a47' },
+    { fill: '#8fe0b0', edge: '#48ac78', ink: '#0d3520' },
+    { fill: '#ffc188', edge: '#e58f45', ink: '#45260a' },
+    { fill: '#ffa2bd', edge: '#dd6486', ink: '#4a1022' },
+    { fill: '#ffdc74', edge: '#d6a724', ink: '#403106' },
+  ];
+  const TASK = { fill: '#4b4563', edge: '#231f33', ink: '#ffffff' };
 
   let ready = false;
   function init() {
@@ -29,77 +23,106 @@
       startOnLoad: false,
       securityLevel: 'strict',
       theme: 'base',
-      fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif",
-      themeVariables: {
-        fontSize: '14px',
-        primaryColor: '#ffffff',
-        primaryBorderColor: '#c4c4cb',
-        primaryTextColor: '#1c1c1e',
-        secondaryColor: '#f4f4f6',
-        tertiaryColor: '#fafafa',
-        lineColor: '#8d8d94',
-        textColor: '#1c1c1e',
-        clusterBkg: '#fbfbfc',
-        clusterBorder: '#dcdce2',
-        edgeLabelBackground: '#ffffff',
-        noteBkgColor: '#fff4cf',
-        noteBorderColor: '#e2c56a',
-        actorBkg: '#efecff',
-        actorBorder: '#6d5cf6',
-        signalColor: '#5f5f66',
-        labelBoxBkgColor: '#f4f4f6',
-        labelBoxBorderColor: '#c4c4cb',
-      },
-      flowchart: { curve: 'basis', htmlLabels: true, padding: 14, nodeSpacing: 46, rankSpacing: 54, useMaxWidth: false },
-      sequence: { useMaxWidth: false, mirrorActors: false },
-      state: { useMaxWidth: false },
-      mindmap: { useMaxWidth: false },
+      fontFamily: "ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif",
+      themeVariables: { fontSize: '15px', primaryColor: '#cbbcff', primaryBorderColor: '#cbbcff', primaryTextColor: '#2a1f55', lineColor: '#b9b2d6', textColor: '#2a1f55' },
+      // The sizes of the text are in app.css (svg[id^="mmd"]): Mermaid measures the cards with them.
+      flowchart: { curve: 'basis', htmlLabels: true, padding: 22, nodeSpacing: 52, rankSpacing: 52, wrappingWidth: 184, useMaxWidth: false },
     });
     ready = true;
   }
 
-  /** Removes what the app owns (colours, init blocks) and adds the class colours. */
-  function prepare(code) {
-    let src = String(code)
-      .replace(/^\s*%%\{[\s\S]*?\}%%\s*$/gm, '')
-      .split('\n')
-      .filter((l) => !/^\s*(classDef|style|linkStyle|click)\s/.test(l))
-      .join('\n')
-      .trim();
-    if (/^\s*(flowchart|graph)\b/.test(src)) {
-      const defs = Object.entries(CLASSES).map(([name, c]) => `classDef ${name} fill:${c.fill},stroke:${c.stroke},stroke-width:1.5px,color:${c.color || '#1c1c1e'}${c.dash ? ',stroke-dasharray:' + c.dash : ''};`);
-      src += '\n' + defs.join('\n');
-    }
-    return src;
-  }
-
-  function swatch(cls) {
-    const c = CLASSES[cls];
-    if (!c) return h('span.sw.dot');
-    return h('span.sw', { style: { background: c.fill, border: `1.5px ${c.dash ? 'dashed' : 'solid'} ${c.stroke}` } });
-  }
+  const safe = (t) => String(t || '').replace(/[`"*<>\[\]{}|\\]/g, ' ').replace(/\s+/g, ' ').trim();
 
   /**
-   * Draws `diagrama` inside `container`. Resolves when drawn; rejects with the Mermaid
-   * error when the code cannot be drawn.
-   * `opts.nodes` makes nodes clickable: {nodeId: {onclick, current, title}}; the `current`
-   * one gets a ring. `opts.subtitle` replaces the kind of diagram under the title and
-   * `opts.action` is an element shown at the top right.
+   * The phases as Mermaid: one card after another, each with its title and its sentence.
+   * More than four go in two rows, read like a text: the first row, then the second.
    */
+  function toMermaid(cards) {
+    const card = (c) => `${c.id}["\`**${safe(c.title) || ' '}**${c.text ? '\n' + safe(c.text) : ''}\`"]:::${c.cls}`;
+    const chain = (list, pad) => list.slice(1).map((c, i) => `${pad}${list[i].id} --> ${c.id}`);
+    let lines;
+    if (cards.length > 4) {
+      const half = Math.ceil(cards.length / 2);
+      const row = (name, list) => [`  subgraph ${name}[" "]`, '    direction LR', ...list.map((c) => '    ' + card(c)), ...chain(list, '    '), '  end'];
+      lines = ['flowchart TB', ...row('ROW1', cards.slice(0, half)), ...row('ROW2', cards.slice(half)), '  ROW1 --> ROW2'];
+    } else {
+      lines = ['flowchart LR', ...cards.map((c) => '  ' + card(c)), ...chain(cards, '  ')];
+    }
+    CLAY.forEach((c, i) => lines.push(`  classDef c${i + 1} fill:${c.fill},stroke:${c.fill},color:${c.ink};`));
+    lines.push(`  classDef tarea fill:${TASK.fill},stroke:${TASK.fill},color:${TASK.ink};`);
+    return lines.join('\n');
+  }
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (name, attrs) => {
+    const node = document.createElementNS(NS, name);
+    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, v);
+    return node;
+  };
+
+  /**
+   * The clay look: a shape pressed by hand (its edge wobbles a little), a soft light from
+   * above on the body, a fine grain, a darker lip below and a shadow on the table.
+   */
+  function clayFilter(id, edge, seed) {
+    const f = el('filter', { id, x: '-20%', y: '-25%', width: '140%', height: '175%', 'color-interpolation-filters': 'sRGB' });
+    const add = (name, attrs, kids) => {
+      const node = el(name, attrs);
+      (kids || []).forEach((k) => node.append(k));
+      f.append(node);
+    };
+    // pressed by hand: the outline is not a perfect rectangle
+    add('feTurbulence', { type: 'fractalNoise', baseFrequency: 0.011, numOctaves: 2, seed, result: 'wave' });
+    add('feDisplacementMap', { in: 'SourceGraphic', in2: 'wave', scale: 13, xChannelSelector: 'R', yChannelSelector: 'G', result: 'shape' });
+    add('feColorMatrix', { in: 'shape', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0', result: 'mask' });
+    // the lip: the same shape, lower and darker
+    add('feOffset', { in: 'mask', dy: 8, result: 'low' });
+    add('feFlood', { 'flood-color': edge, result: 'edgeColor' });
+    add('feComposite', { in: 'edgeColor', in2: 'low', operator: 'in', result: 'lip' });
+    // the shadow on the table
+    add('feGaussianBlur', { in: 'low', stdDeviation: 10, result: 'blur' });
+    add('feOffset', { in: 'blur', dy: 10, result: 'far' });
+    add('feColorMatrix', { in: 'far', values: '0 0 0 0 0.16  0 0 0 0 0.12  0 0 0 0 0.35  0 0 0 0.3 0', result: 'shadow' });
+    // the grain of the clay
+    add('feTurbulence', { type: 'fractalNoise', baseFrequency: 0.85, numOctaves: 2, seed: seed + 7, result: 'noise' });
+    add('feColorMatrix', { in: 'noise', values: '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.9 0 0 0 -0.36', result: 'specks' });
+    add('feComposite', { in: 'specks', in2: 'mask', operator: 'in', result: 'grain' });
+    // the light: round edges, brighter above and darker below
+    add('feGaussianBlur', { in: 'mask', stdDeviation: 9, result: 'bump' });
+    add('feDiffuseLighting', { in: 'bump', surfaceScale: 9, diffuseConstant: 1.05, 'lighting-color': '#ffffff', result: 'diffuse' }, [el('feDistantLight', { azimuth: 250, elevation: 62 })]);
+    add('feBlend', { in: 'shape', in2: 'diffuse', mode: 'multiply', result: 'lit' });
+    add('feComposite', { in: 'lit', in2: 'mask', operator: 'in', result: 'litBody' });
+    add('feSpecularLighting', { in: 'bump', surfaceScale: 7, specularConstant: 0.5, specularExponent: 26, 'lighting-color': '#ffffff', result: 'spec' }, [el('feDistantLight', { azimuth: 250, elevation: 52 })]);
+    add('feComposite', { in: 'spec', in2: 'mask', operator: 'in', result: 'shine' });
+    add('feMerge', {}, [el('feMergeNode', { in: 'shadow' }), el('feMergeNode', { in: 'lip' }), el('feMergeNode', { in: 'litBody' }), el('feMergeNode', { in: 'grain' }), el('feMergeNode', { in: 'shine' })]);
+    return f;
+  }
+
   AS.diagram = {
+    /**
+     * Draws a diagram: `diagrama.fases` is the list of cards ({emoji, titulo, texto}, with an
+     * `id` in a system). opts.nodes: {id: {onclick, current, title, label}} for the cards that
+     * are skills; opts.subtitle and opts.action dress the board.
+     */
     async mount(container, diagrama, opts = {}) {
       init();
-      const src = prepare(diagrama.mermaid);
-      await window.mermaid.parse(src);
+      const known = opts.nodes || {};
+      const cards = (diagrama.fases || []).map((f, i) => {
+        const id = f.id || 'P' + (i + 1);
+        const task = id === 'T';
+        return { id, cls: task ? 'tarea' : 'c' + ((i % CLAY.length) + 1), clay: task ? TASK : CLAY[i % CLAY.length], emoji: f.emoji || '', title: f.titulo || (known[id] && known[id].label) || (task ? 'Tarea programada' : ''), text: f.texto || '' };
+      });
+      if (cards.length < 2) throw new Error('El diagrama no tiene fases.');
+      const src = toMermaid(cards);
       const id = 'mmd' + AS.uid();
       let svgText;
       try {
         svgText = (await window.mermaid.render(id, src)).svg;
       } finally {
-        document.querySelectorAll(`#d${id}, body > #${id}`).forEach((el) => el.remove());
+        document.querySelectorAll(`#d${id}, body > #${id}`).forEach((x) => x.remove());
       }
 
-      const stage = h('div.stage', { html: svgText });
+      const stage = h('div.stage.clay', { html: svgText });
       const svg = stage.querySelector('svg');
       const vb = svg.viewBox && svg.viewBox.baseVal;
       const W = vb && vb.width ? vb.width : svg.getBoundingClientRect().width || 800;
@@ -107,6 +130,7 @@
       svg.removeAttribute('style');
       svg.setAttribute('width', W);
       svg.setAttribute('height', H);
+      svg.style.overflow = 'visible';
       stage.style.width = W + 'px';
       stage.style.height = H + 'px';
 
@@ -119,114 +143,63 @@
         h('span.sep'),
         h('button', { title: 'Ajustar al espacio', onclick: () => fit(true) }, AS.icon('fit', 16)),
       );
-      const legend = diagrama.leyenda && diagrama.leyenda.length ? h('div.legend', h('div.legend-title', 'Leyenda'), diagrama.leyenda.map((l) => h('div.legend-row', swatch(l.clase), h('span', l.texto)))) : null;
-      const type = (diagrama.tipo || '').toLowerCase().replace(/diagram.*$/, '').trim();
-      const title = h('div.board-title', h('b', diagrama.titulo || 'Cómo funciona'), h('span', opts.subtitle || TYPE_LABELS[type] || TYPE_LABELS[(/^\s*(\w+)/.exec(src) || [])[1]] || 'Diagrama'));
-      const board = h('div.board', stage, title, legend, opts.action ? h('div.board-action', opts.action) : null, controls);
+      const title = h('div.board-title', h('b', diagrama.titulo || 'Cómo funciona'), h('span', opts.subtitle || `En ${cards.length} fases`));
+      const board = h('div.board', stage, title, opts.action ? h('div.board-action', opts.action) : null, controls);
       container.replaceChildren(board);
 
-      // ----- notes, placed at the side of the step they explain -----
-      const NOTE_W = 214, GAP = 56;
       const svgRect = svg.getBoundingClientRect();
       const scale = svgRect.width ? W / svgRect.width : 1;
       const nodeOf = (nodeId) => {
-        if (!nodeId || nodeId === '-') return null;
-        const safe = CSS.escape(nodeId);
-        return svg.querySelector(`g.node[data-id="${safe}"], g.node[id*="flowchart-${safe}-"], g.node[id$="-${safe}"], g[id="${safe}"]`);
+        const s = CSS.escape(nodeId);
+        return svg.querySelector(`g.node[data-id="${s}"], g.node[id*="flowchart-${s}-"], g.node[id$="-${s}"], g[id="${s}"]`);
       };
-      const boxOf = (nodeId) => {
-        const el = nodeOf(nodeId);
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
+      const boxOf = (node) => {
+        const r = node.getBoundingClientRect();
         return { x: (r.left - svgRect.left) * scale, y: (r.top - svgRect.top) * scale, w: r.width * scale, h: r.height * scale };
       };
 
-      // ----- nodes that open something (the skills of a system) -----
+      // ----- the clay: round bodies, a lip and a shadow, fat arrows -----
+      const defs = el('defs');
+      svg.prepend(defs);
+      const filters = new Map();
+      const bounds = { x0: -18, y0: -30, x1: W + 18, y1: H + 34 };
       let dragged = 0;
-      for (const [nodeId, node] of Object.entries(opts.nodes || {})) {
-        const el = nodeOf(nodeId);
-        if (!el) continue;
-        if (node.current) {
-          const b = boxOf(nodeId);
-          stage.append(h('div.node-ring', { style: { left: b.x - 7 + 'px', top: b.y - 7 + 'px', width: b.w + 14 + 'px', height: b.h + 14 + 'px' } }, h('span', 'Este skill')));
+      for (const card of cards) {
+        const node = nodeOf(card.id);
+        if (!node) continue;
+        const box = boxOf(node); // before the filter, which makes the shape look bigger
+        const shape = node.querySelector('rect, polygon, path');
+        if (shape) {
+          shape.setAttribute('rx', 30);
+          shape.setAttribute('ry', 30);
+          // One filter per card: each has its own wobble, as if made by hand.
+          const fid = `clay${filters.size}-${id}`;
+          defs.append(clayFilter(fid, card.clay.edge, 3 + filters.size * 11));
+          filters.set(card.id, fid);
+          shape.setAttribute('filter', `url(#${fid})`);
+        }
+        // the emoji, as a button of clay stuck on the corner of the card
+        if (card.emoji) stage.append(h('div.clay-badge', { style: { left: box.x - 16 + 'px', top: box.y - 26 + 'px' } }, card.emoji));
+
+        const link = known[card.id];
+        if (!link) continue;
+        if (link.current) {
+          stage.append(h('div.node-ring', { style: { left: box.x - 9 + 'px', top: box.y - 9 + 'px', width: box.w + 18 + 'px', height: box.h + 25 + 'px' } }, h('span', 'Este skill')));
           continue;
         }
-        el.classList.add('skill-node');
-        if (node.title) {
-          const tip = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-          tip.textContent = node.title;
-          el.prepend(tip);
+        node.classList.add('skill-node');
+        if (link.title) {
+          const tip = el('title');
+          tip.textContent = link.title;
+          node.prepend(tip);
         }
-        el.addEventListener('click', () => dragged < 5 && node.onclick());
+        node.addEventListener('click', () => dragged < 5 && link.onclick());
       }
-      const notes = (diagrama.notas || []).slice(0, 6).map((n, i) => ({ n: i + 1, text: n.texto, box: boxOf(n.nodo) }));
-      for (const note of notes) {
-        note.el = h('div.note', { style: { width: NOTE_W + 'px', transform: `rotate(${((note.n * 37) % 5) * 0.5 - 1}deg)` } }, h('span.note-n', note.n), note.text);
-        stage.append(note.el);
-        note.h = note.el.offsetHeight;
-      }
-      // A wide diagram gets its notes above and below; a tall one, at its sides.
-      const wide = W > H * 1.15;
-      const bounds = { x0: 0, y0: 0, x1: W, y1: H };
-      const wires = [];
-      const place = (note, x, y) => {
-        note.el.style.left = x + 'px';
-        note.el.style.top = y + 'px';
-        bounds.x0 = Math.min(bounds.x0, x);
-        bounds.y0 = Math.min(bounds.y0, y);
-        bounds.x1 = Math.max(bounds.x1, x + NOTE_W);
-        bounds.y1 = Math.max(bounds.y1, y + note.h);
-      };
-      const groups = [[], []];
-      for (const note of notes) {
-        const c = note.box ? (wide ? note.box.y + note.box.h / 2 < H / 2 : note.box.x + note.box.w / 2 < W / 2) : groups[0].length > groups[1].length;
-        groups[c ? 0 : 1].push(note);
-      }
-      groups.forEach((list, g) => {
-        const first = g === 0;
-        const along = (n) => (n.box ? (wide ? n.box.x : n.box.y) : 1e9);
-        list.sort((p, q) => along(p) - along(q));
-        let cursor = 0;
-        for (const note of list) {
-          if (wide) {
-            const wanted = note.box ? note.box.x + note.box.w / 2 - NOTE_W / 2 : cursor;
-            const x = Math.max(cursor, Math.max(0, wanted));
-            const y = first ? -(GAP + note.h) : H + GAP;
-            place(note, x, y);
-            cursor = x + NOTE_W + 18;
-            if (note.box) wires.push({ vertical: true, from: { x: x + NOTE_W / 2, y: first ? y + note.h : y }, to: { x: note.box.x + note.box.w / 2, y: first ? note.box.y : note.box.y + note.box.h } });
-          } else {
-            const wanted = note.box ? note.box.y + note.box.h / 2 - note.h / 2 : cursor;
-            const y = Math.max(cursor, Math.max(0, wanted));
-            const x = first ? -(NOTE_W + GAP) : W + GAP;
-            place(note, x, y);
-            cursor = y + note.h + 16;
-            if (note.box) wires.push({ from: { x: first ? x + NOTE_W : x, y: y + Math.min(note.h / 2, 26) }, to: { x: first ? note.box.x : note.box.x + note.box.w, y: note.box.y + note.box.h / 2 } });
-          }
-        }
+      svg.querySelectorAll('marker').forEach((m) => {
+        m.setAttribute('markerWidth', 5);
+        m.setAttribute('markerHeight', 5);
+        m.setAttribute('markerUnits', 'strokeWidth');
       });
-      if (wires.length) {
-        const ns = 'http://www.w3.org/2000/svg';
-        const overlay = document.createElementNS(ns, 'svg');
-        overlay.setAttribute('class', 'wires');
-        overlay.setAttribute('width', bounds.x1 - bounds.x0);
-        overlay.setAttribute('height', bounds.y1 - bounds.y0);
-        overlay.style.left = bounds.x0 + 'px';
-        overlay.style.top = bounds.y0 + 'px';
-        for (const w of wires) {
-          const x1 = w.from.x - bounds.x0, y1 = w.from.y - bounds.y0, x2 = w.to.x - bounds.x0, y2 = w.to.y - bounds.y0;
-          const path = document.createElementNS(ns, 'path');
-          const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-          path.setAttribute('d', w.vertical ? `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}` : `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`);
-          overlay.append(path);
-          const dot = document.createElementNS(ns, 'circle');
-          dot.setAttribute('cx', x2);
-          dot.setAttribute('cy', y2);
-          dot.setAttribute('r', 4);
-          overlay.append(dot);
-        }
-        stage.prepend(overlay);
-      }
       const bw = bounds.x1 - bounds.x0, bh = bounds.y1 - bounds.y0;
 
       // ----- pan and zoom -----
@@ -284,7 +257,7 @@
       );
       let drag = null;
       board.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || e.target.closest('.board-controls, .legend, .board-action')) return;
+        if (e.button !== 0 || e.target.closest('.board-controls, .board-action')) return;
         drag = { x: e.clientX - view.x, y: e.clientY - view.y, x0: e.clientX, y0: e.clientY };
         dragged = 0;
         board.classList.add('grabbing');
@@ -305,7 +278,7 @@
       window.addEventListener('mousemove', move);
       window.addEventListener('mouseup', up);
       board.addEventListener('dblclick', (e) => {
-        if (e.target.closest('.board-controls, .legend, .board-action, .skill-node')) return;
+        if (e.target.closest('.board-controls, .board-action, .skill-node')) return;
         const r = board.getBoundingClientRect();
         stage.classList.add('smooth');
         zoomAt(view.k * 1.5, e.clientX - r.left, e.clientY - r.top);

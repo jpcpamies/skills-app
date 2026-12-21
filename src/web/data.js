@@ -117,6 +117,8 @@
     return ai || s.surfaceGuess;
   };
   AS.hasCard = (s) => !!(s.card && s.card.hash === s.hash && s.card.readme);
+  /** The diagram in today's form: a few phases. Older ones (a circuit of steps) are drawn again. */
+  AS.hasDiagram = (s) => AS.hasCard(s) && !!(s.card.diagrama && s.card.diagrama.v === 2);
   AS.hasSummary = (s) => !!(s.card && s.card.hash === s.hash && s.card.resumen);
   AS.findSkill = (name) => {
     const n = AS.norm(name).replace(/^\//, '');
@@ -337,32 +339,19 @@
     return links;
   }
 
-  /** Text safe inside a Mermaid label. */
-  const label = (text) => String(text).replace(/["()\[\]{};<>|]/g, ' ').replace(/\s+/g, ' ').trim();
-
   /**
    * The drawing the app can make by itself, before Claude explains the system: the routine
-   * (if any), its skills and who hands work to whom. Skill nodes are K1, K2… in the order
-   * of `members`; Claude keeps those ids, which is what makes each node open its skill.
+   * (if any) and its skills, in a row. Skill cards are K1, K2… in the order of `members`;
+   * Claude keeps those ids, which is what makes each card open its skill.
    */
   function baseDiagram(system) {
-    const { task, members, edges } = system;
-    const lines = ['flowchart LR'];
-    if (task) lines.push(`  T["Tarea programada<br/>${label(task.name)}"]:::tarea`);
+    const { task, members } = system;
     const direct = new Set(system.direct);
-    members.forEach((m, i) => lines.push(`  K${i + 1}["${label(AS.titleOf(m))}"]:::${!task || direct.has(m) ? 'f1' : 'f2'}`));
-    if (task) for (const m of system.direct) lines.push(`  T --> K${members.indexOf(m) + 1}`);
-    for (const [a, b] of edges.slice(0, 40)) lines.push(`  K${members.indexOf(a) + 1} --> K${members.indexOf(b) + 1}`);
-    return {
-      tipo: 'flowchart',
-      titulo: system.fallbackName,
-      mermaid: lines.join('\n'),
-      leyenda: task
-        ? [{ clase: 'tarea', texto: 'Tarea programada que lo pone en marcha' }, { clase: 'f1', texto: 'Skills que lanza la tarea' }, { clase: 'f2', texto: 'Skills que encadenan los anteriores' }, { clase: '-', texto: 'La flecha va del que llama al que es llamado' }]
-        : [{ clase: 'f1', texto: 'Skills del sistema' }, { clase: '-', texto: 'La flecha va del skill que nombra al nombrado' }],
-      notas: [],
-      borrador: true,
-    };
+    // The ones the routine launches first; six cards at most, as in Claude's drawing.
+    const order = members.map((m, i) => ({ m, i })).sort((a, b) => (direct.has(b.m) ? 1 : 0) - (direct.has(a.m) ? 1 : 0)).slice(0, 6);
+    const fases = order.map(({ m, i }) => ({ id: 'K' + (i + 1), emoji: '🧩', texto: AS.hasSummary(m) ? AS.summaryOf(m) : '' }));
+    if (task) fases.unshift({ id: 'T', emoji: '⏰', texto: task.name });
+    return { v: 2, titulo: system.fallbackName, fases, borrador: true };
   }
 
   function makeSystem(id, fields) {
@@ -452,7 +441,7 @@
   AS.systemSummary = (sys) =>
     (sys.card && sys.card.hash === sys.hash && sys.card.resumen) ||
     (sys.task ? `La tarea programada «${sys.task.name}» pone en marcha ${AS.plural(sys.members.length, 'skill', 'skills')}.` : `${AS.plural(sys.members.length, 'skill', 'skills')} que se nombran entre sí.`);
-  AS.hasSystemCard = (sys) => !!(sys.card && sys.card.hash === sys.hash && sys.card.diagrama && sys.card.diagrama.mermaid);
+  AS.hasSystemCard = (sys) => !!(sys.card && sys.card.hash === sys.hash && sys.card.diagrama && sys.card.diagrama.v === 2);
   AS.systemPut = async (sys, patch) => {
     const card = Object.assign({}, patch, { hash: sys.hash, id: sys.id, at: new Date().toISOString() });
     sys.card = card;

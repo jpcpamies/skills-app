@@ -146,14 +146,13 @@
 
   // ---------- generating ----------
 
-  function generate(skill, force, fixError) {
+  function generate(skill, force) {
     if (AS.ai.isMaking(skill) && !force) return;
     const live = { text: '' };
     skill._live = live;
     skill._error = '';
     const promise = AS.ai.makeCard(skill, {
       priority: true,
-      fixError,
       onText: (t) => {
         live.text = t;
         if (detail.skill === skill) renderBodySoon();
@@ -212,30 +211,38 @@
     return needsClaude(skill);
   }
 
+  /** Only the drawing: the description is already written (a card from before the phases). */
+  function redraw(skill) {
+    if (AS.ai.isMaking(skill)) return;
+    skill._error = '';
+    AS.ai
+      .makeDiagram(skill, { priority: true })
+      .catch((e) => {
+        if (e.code !== 'cancelled') skill._error = e.message;
+        skill._errorCode = e.code;
+      })
+      .finally(() => detail.skill === skill && render());
+    if (detail.skill === skill) renderBody();
+  }
+
   function diagramTab(skill) {
     if (AS.ai.isMaking(skill)) return generating(skill, 'diagram');
     if (!AS.hasCard(skill)) return needsClaude(skill);
-    const d = skill.card.diagrama;
-    if (!d || !d.mermaid) {
-      return h('div.readme', h('div.banner.soft', AS.icon('warn', 18), h('div.banner-text', 'Claude no ha dibujado un diagrama para este skill.'), h('button.btn.small.primary', { onclick: () => generate(skill, true) }, 'Volver a generar')));
+    if (!AS.hasDiagram(skill)) {
+      // An older card, or one without its drawing: Claude draws it now, in a few phases.
+      if (!skill._error && !retried.has(skill.key) && AS.ai.usable()) {
+        retried.add(skill.key);
+        setTimeout(() => redraw(skill), 0);
+        return generating(skill, 'diagram');
+      }
+      return h('div.readme', h('div.banner.soft', AS.icon('warn', 18), h('div.banner-text', skill._error || 'Claude no ha dibujado un diagrama para este skill.'), h('button.btn.small.primary', { onclick: () => redraw(skill) }, 'Dibujarlo')));
     }
+    const d = skill.card.diagrama;
     const holder = h('div.board-holder', h('div.board-wait', h('div.spinner')));
-    // Mounted once the holder is on the page: the notes need real sizes.
+    // Mounted once the holder is on the page: the cards need real sizes.
     requestAnimationFrame(() =>
-      AS.diagram.mount(holder, d).catch((e) => {
-        const message = (e && (e.str || e.message)) || String(e);
-        if (!retried.has(skill.key) && AS.ai.usable()) {
-          retried.add(skill.key);
-          generate(skill, true, message);
-          return;
-        }
-        holder.replaceChildren(
-          h(
-            'div.readme',
-            h('div.banner.soft', AS.icon('warn', 18), h('div.banner-text', 'El diagrama que ha escrito Claude no se puede dibujar.'), h('button.btn.small.primary', { onclick: () => generate(skill, true, message) }, 'Volver a generar')),
-            h('pre.original', d.mermaid),
-          ),
-        );
+      AS.diagram.mount(holder, d).catch(() => {
+        holder.replaceChildren(h('div.readme', h('div.banner.soft', AS.icon('warn', 18), h('div.banner-text', 'Este diagrama no se puede dibujar.'), h('button.btn.small.primary', { onclick: () => redraw(skill) }, 'Volver a dibujarlo'))));
       }),
     );
     return holder;
@@ -243,12 +250,12 @@
 
   // ---------- systems: the skills this one works with ----------
 
-  function explainSystem(sys, fixError) {
+  function explainSystem(sys) {
     if (AS.ai.isMakingSystem(sys)) return;
     sys._tried = true;
     sys._error = '';
     AS.ai
-      .makeSystem(sys, { fixError })
+      .makeSystem(sys)
       .catch((e) => {
         if (e.code !== 'cancelled') sys._error = e.message;
       })
@@ -278,35 +285,18 @@
     const d = explained ? sys.card.diagrama : sys.base;
     const nodes = {};
     sys.members.forEach((m, i) => {
-      nodes['K' + (i + 1)] = { current: m === skill, title: 'Abrir «' + AS.titleOf(m) + '»', onclick: () => detail.open(m, { tab: 'systems', systemId: sys.id }) };
+      nodes['K' + (i + 1)] = { label: AS.titleOf(m), current: m === skill, title: 'Abrir «' + AS.titleOf(m) + '»', onclick: () => detail.open(m, { tab: 'systems', systemId: sys.id }) };
     });
     const mine = 'K' + (sys.members.indexOf(skill) + 1);
-    const drawn = new RegExp('(^|[^\\w])' + mine + '($|[^\\w])', 'm').test(d.mermaid);
-    const diagrama = Object.assign({}, d, {
-      titulo: explained ? AS.systemName(sys) : sys.fallbackName,
-      leyenda: (d.leyenda || []).concat(
-        { clase: '-', texto: 'Haz clic en un skill para abrir su ficha' },
-        drawn ? [] : { clase: '-', texto: 'Claude ha dejado este skill fuera del dibujo: aquí solo se le nombra de pasada' },
-      ),
-    });
-    const count = AS.plural(sys.members.length, 'skill', 'skills');
-    const subtitle = explained ? (d.titulo ? d.titulo + ' · ' : '') + count : making ? 'Esquema automático · Claude lo está explicando…' : 'Esquema automático · ' + count;
+    const drawn = d.fases.some((f) => f.id === mine);
+    const diagrama = Object.assign({}, d, { titulo: explained ? AS.systemName(sys) : sys.fallbackName });
+    const hint = drawn ? 'Pulsa un skill para abrir su ficha' : 'Este skill solo se nombra de pasada: no sale en el dibujo';
+    const subtitle = explained ? hint : making ? 'Esquema automático · Claude lo está explicando…' : 'Esquema automático · ' + hint;
     const action = explained || making || AS.ai.status === 'no-cli' ? null : h('button.btn.small.primary', { onclick: () => (AS.ai.status === 'login' ? AS.app.login() : explainSystem(sys)) }, AS.icon('spark', 15), AS.ai.status === 'login' ? 'Iniciar sesión para explicarlo' : 'Explicar con Claude');
     const holder = h('div.board-holder', h('div.board-wait', h('div.spinner')));
     requestAnimationFrame(() =>
-      AS.diagram.mount(holder, diagrama, { nodes, subtitle, action }).catch((e) => {
-        const message = (e && (e.str || e.message)) || String(e);
-        if (!explained) {
-          holder.replaceChildren(h('div.readme', h('div.banner.soft', AS.icon('warn', 18), h('div.banner-text', 'No se puede dibujar este sistema.')), h('pre.original', d.mermaid)));
-          return;
-        }
-        // Claude's drawing does not parse: one more try, and the app's own sketch meanwhile.
-        sys._broken = true;
-        if (!sys._retried && AS.ai.usable()) {
-          sys._retried = true;
-          AS.ai.makeSystem(sys, { fixError: message }).then(() => { sys._broken = false; }).catch(() => {}).finally(() => detail.skill && detail.tab === 'systems' && render());
-        }
-        renderBody();
+      AS.diagram.mount(holder, diagrama, { nodes, subtitle, action }).catch(() => {
+        holder.replaceChildren(h('div.readme', h('div.banner.soft', AS.icon('warn', 18), h('div.banner-text', 'No se puede dibujar este sistema.'))));
       }),
     );
     // First visit: Claude names the system and explains it.

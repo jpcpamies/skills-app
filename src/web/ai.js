@@ -278,61 +278,44 @@ Un párrafo de 1 a 3 frases: qué consigue y cuándo se usa.
 Omite las secciones sin contenido. Máximo 320 palabras. Nombra otros skills entre comillas invertidas.
 
 <<<DIAGRAMA>>>
-tipo: <flowchart | sequence | state | mindmap | journey | timeline>
-titulo: <frase corta que diga qué muestra el diagrama>
-\`\`\`mermaid
-<código Mermaid>
-\`\`\`
-leyenda:
-<clase> | <qué significa>
-notas:
-<idNodo> | <nota>
+titulo: <frase corta y llana: qué consigue el skill>
+fase: <emoji> | <nombre de la fase, de 1 a 3 palabras> | <qué pasa en esa fase, una frase de 8 a 16 palabras>
 <<<FIN>>>
 
 REGLAS DEL DIAGRAMA
-Objetivo: que alguien entienda de un vistazo cómo funciona el skill por dentro, como un circuito de pasos.
-1. Elige el tipo de Mermaid que mejor lo explique:
-   - \`flowchart LR\`: procesos con pasos, decisiones, fases, entradas y salidas. Es lo habitual. La pizarra es apaisada, así que de izquierda a derecha se lee mejor; usa \`flowchart TD\` solo si hay muchas ramas en paralelo.
-   - \`sequenceDiagram\`: cuando lo esencial es el diálogo entre la persona, el asistente y herramientas o servicios.
-   - \`stateDiagram-v2\`: cuando el skill tiene modos o estados entre los que se pasa.
-   - \`mindmap\`: solo si el skill es un catálogo de criterios sin orden de pasos.
-   - \`journey\` o \`timeline\`: solo si el skill describe un recorrido en el tiempo.
-2. En \`flowchart\`:
-   - Ids cortos sin espacios (A1, B2…). Texto siempre entre comillas dobles: A1["Leer la carpeta"]. Decisiones: D1{"¿Hay audios nuevos?"}.
-   - Entre 6 y 18 nodos. Texto de cada nodo: máximo 7 palabras; usa <br/> para partir líneas.
-   - Si trabaja por fases, un \`subgraph\` por fase, con título entre comillas: subgraph F1["Fase 1 · Preparar"].
-   - Da a cada nodo una clase con \`:::\`. \`f1\` a \`f6\` para los pasos de cada fase (misma fase, misma clase); \`io\` para archivos, carpetas o datos que entran o salen; \`humano\` para los pasos donde la persona decide, responde o valida; \`ext\` para herramientas y servicios externos (YouTube, NotebookLM, una API…). Ejemplo: A1["Leer la carpeta"]:::f1
-   - Flechas con etiqueta breve cuando aclare: A1 -->|"sí"| B1
-   - No escribas \`classDef\`, \`style\`, \`linkStyle\`, \`%%{init}%%\` ni \`click\`: los colores los pone la app.
-3. Sintaxis segura en cualquier tipo: nada de paréntesis, comillas dobles ni punto y coma dentro de los textos; nada de HTML salvo <br/>.
-4. \`leyenda\`: una línea por cada clase usada, p. ej. \`f1 | Fase 1 · Preparar el material\`, \`io | Archivos y carpetas\`, \`humano | Tú decides\`. En diagramas que no son flowchart, 2 a 4 líneas con \`-\` como clase que expliquen cómo leerlo.
-5. \`notas\`: de 2 a 5 notas de pizarra que cuenten lo que el dibujo solo no dice: por qué existe un paso, dónde acaban los archivos, el error típico, qué no hace. De 8 a 24 palabras cada una. \`idNodo\` es el id de un nodo existente (en flowchart) o \`-\`.`;
+Objetivo: que una persona de 15 años que no conoce el skill entienda cómo trabaja con solo mirar unas pocas tarjetas en fila.
+1. Escribe entre 3 y 5 líneas \`fase:\`, en el orden en que ocurren. Nunca más de 5.
+2. Agrupa: una fase reúne varios pasos pequeños. No enumeres cada paso, comprobación o archivo.
+3. Cuenta solo el camino normal, de principio a fin. Sin ramas, sin excepciones, sin «si falla».
+4. Palabras de la calle: nada de tecnicismos, rutas, nombres de archivo, nombres de otros skills ni siglas.
+5. Cada frase empieza por un verbo en presente y dice qué pasa y para qué: «Lee la grabación y separa quién dice qué».
+6. Un emoji distinto por fase, que ilustre lo que ocurre en ella.
+7. No uses el carácter | dentro de los textos.`;
 
-  /** The «tipo / titulo / ```mermaid``` / leyenda / notas» block Claude writes for a diagram. */
-  function parseDiagram(raw) {
-    const code = /```(?:mermaid)?\s*\n([\s\S]*?)```/.exec(raw || '');
-    if (!code) return null;
-    const field = (name) => {
-      const m = new RegExp('^' + name + ':\\s*(.+)$', 'mi').exec(raw.replace(/```[\s\S]*?```/, ''));
-      return m ? m[1].trim() : '';
-    };
-    const after = raw.replace(/[\s\S]*```/, '');
-    const section = (name, next) => {
-      const m = new RegExp(name + ':\\s*\\n([\\s\\S]*?)(?:\\n' + next + ':|$)', 'i').exec(after);
-      return m
-        ? m[1]
-            .split('\n')
-            .map((l) => l.replace(/^[-*]\s+(?=\S+\s*\|)/, '').split('|').map((p) => p.trim()))
-            .filter((p) => p.length >= 2 && p[1])
-        : [];
-    };
-    return {
-      tipo: field('tipo'),
-      titulo: field('titulo'),
-      mermaid: code[1].trim(),
-      leyenda: section('leyenda', 'notas').map((p) => ({ clase: p[0], texto: p.slice(1).join(' | ') })),
-      notas: section('notas', 'zzz').map((p) => ({ nodo: p[0], texto: p.slice(1).join(' | ') })),
-    };
+  const clean = (t) => String(t || '').replace(/[`"*<>]/g, '').replace(/\s+/g, ' ').trim();
+
+  /**
+   * The «titulo / fase: emoji | nombre | frase» block Claude writes for a diagram: a handful of
+   * phases, not every step. In a system each line is «paso: K2 | emoji | frase».
+   */
+  function parseDiagram(raw, system) {
+    if (!raw) return null;
+    const titulo = clean((/^titulo:\s*(.+)$/im.exec(raw) || [])[1]);
+    const fases = [];
+    for (const line of raw.split('\n')) {
+      const m = /^\s*(?:[-*]\s*)?(?:fase|paso):\s*(.+)$/i.exec(line);
+      if (!m) continue;
+      const parts = m[1].split('|').map((x) => x.trim());
+      if (system) {
+        if (parts.length < 3 || !/^(T|K\d+)$/.test(parts[0])) continue;
+        fases.push({ id: parts[0], emoji: parts[1].slice(0, 8), texto: clean(parts.slice(2).join(' ')) });
+      } else {
+        if (parts.length < 3) continue;
+        fases.push({ emoji: parts[0].slice(0, 8), titulo: clean(parts[1]), texto: clean(parts.slice(2).join(' ')) });
+      }
+    }
+    if (fases.length < 2) return null;
+    return { v: 2, titulo, fases: fases.slice(0, system ? 7 : 5) };
   }
 
   function parseCard(text) {
@@ -360,10 +343,9 @@ Objetivo: que alguien entienda de un vistazo cómo funciona el skill por dentro,
       return current.promise;
     }
     const entry = { watchers: opts.onText ? [opts.onText] : [] };
-    const fix = opts.fixError ? `\n\nEl diagrama anterior no se pudo dibujar. Error de Mermaid: «${String(opts.fixError).slice(0, 300)}». Escríbelo de nuevo, más simple y respetando la sintaxis segura.` : '';
     ai.working.cards++;
     ai.changed();
-    const run = ai.run(CARD_RULES + fix + '\n\n' + skillMaterial(skill), { priority: !!opts.priority, onText: (t) => entry.watchers.forEach((fn) => fn(t)) });
+    const run = ai.run(CARD_RULES + '\n\n' + skillMaterial(skill), { priority: !!opts.priority, onText: (t) => entry.watchers.forEach((fn) => fn(t)) });
     entry.promise = run.promise
       .then(async (text) => {
         const card = parseCard(text);
@@ -381,6 +363,31 @@ Objetivo: que alguien entienda de un vistazo cómo funciona el skill por dentro,
   };
   ai.isMaking = (skill) => inFlight.has(skill.key);
 
+  const DIAGRAM_ONLY = 'Analiza este skill y devuelve solo este bloque, con estos delimitadores exactos:\n\n' + CARD_RULES.slice(CARD_RULES.indexOf('<<<DIAGRAMA>>>'));
+
+  /** Draws again the diagram of a skill whose description is already written. */
+  ai.makeDiagram = (skill, opts = {}) => {
+    if (inFlight.has(skill.key)) return inFlight.get(skill.key).promise;
+    const entry = { watchers: [] };
+    ai.working.cards++;
+    ai.changed();
+    entry.promise = ai
+      .run(DIAGRAM_ONLY + '\n\n' + skillMaterial(skill), { priority: !!opts.priority })
+      .promise.then(async (text) => {
+        const diagrama = parseDiagram(blocks(text).DIAGRAMA);
+        if (!diagrama) throw new Error('Claude ha respondido con un formato que no entiendo. Vuelve a generarlo.');
+        await AS.cachePut(skill, { diagrama });
+        return skill.card;
+      })
+      .finally(() => {
+        inFlight.delete(skill.key);
+        ai.working.cards--;
+        ai.changed();
+      });
+    inFlight.set(skill.key, entry);
+    return entry.promise;
+  };
+
   // ---------- system: several skills that work together ----------
 
   const SYSTEM_RULES = `Estos skills trabajan juntos y forman un sistema. Explica el sistema y dibújalo. Devuelve dos bloques, con estos delimitadores exactos y en este orden:
@@ -390,28 +397,18 @@ nombre: <nombre del sistema, de 2 a 5 palabras, sin comillas. Di para qué sirve
 resumen: <una frase de 90 a 150 caracteres: qué consigue el sistema de principio a fin>
 
 <<<DIAGRAMA>>>
-tipo: flowchart
-titulo: <frase corta que diga qué muestra el diagrama>
-\`\`\`mermaid
-<código Mermaid>
-\`\`\`
-leyenda:
-<clase> | <qué significa>
-notas:
-<idNodo> | <nota>
+titulo: <frase corta y llana: qué consiguen juntos>
+paso: <T o la referencia del skill: K1, K2…> | <emoji> | <qué aporta ese skill al conjunto, una frase de 8 a 16 palabras>
 <<<FIN>>>
 
 REGLAS DEL DIAGRAMA
-Objetivo: que se vea de un vistazo cómo se reparten el trabajo los skills: quién empieza, quién llama a quién, qué pasa de uno a otro y dónde acaba.
-1. Usa \`flowchart LR\`.
-2. Cada skill del sistema es UN nodo cuyo id es exactamente su referencia (K1, K2…). No cambies esos ids ni los uses para otra cosa: la app los usa para abrir cada skill. Texto del nodo: el título del skill, máximo 5 palabras, entre comillas dobles: K1["Depurar la transcripción"].
-3. Si un skill de la lista no participa de verdad (solo se le nombra de pasada, o es una ayuda genérica), déjalo fuera. Deben quedar al menos dos.
-4. Puedes añadir, con otros ids (T, A1, X1…), como mucho 6 nodos más: la tarea programada que lo pone en marcha (id T, clase \`tarea\`), lo que entra y lo que sale (clase \`io\`), servicios externos (clase \`ext\`) y los puntos donde decide la persona (clase \`humano\`).
-5. Clases de los skills con \`:::\`: \`f1\` a \`f6\` según la fase o el papel que tienen en el sistema (misma fase, misma clase). Si hay fases claras, un \`subgraph\` por fase con título entre comillas: subgraph F1["Fase 1 · Transcribir"].
-6. Flechas con etiqueta breve que diga qué pasa de un skill a otro: K1 -->|"nota depurada"| K2
-7. Sintaxis segura: nada de paréntesis, comillas dobles ni punto y coma dentro de los textos; nada de HTML salvo <br/>. No escribas \`classDef\`, \`style\`, \`linkStyle\`, \`%%{init}%%\` ni \`click\`.
-8. \`leyenda\`: una línea por cada clase usada, p. ej. \`f1 | Fase 1 · Transcribir\`, \`tarea | Tarea programada\`, \`io | Archivos y carpetas\`.
-9. \`notas\`: de 2 a 5 notas de pizarra que cuenten lo que el dibujo solo no dice: por qué el trabajo está partido así, qué skill se puede usar suelto, dónde suele fallar la cadena. De 8 a 24 palabras cada una. \`idNodo\` es el id de un nodo existente.`;
+Objetivo: que una persona de 15 años entienda cómo se pasan el trabajo estos skills con solo mirar unas pocas tarjetas en fila.
+1. Una línea \`paso:\` por skill que de verdad participa, en el orden en que trabajan. Entre 2 y 6 líneas; si hay más skills, quédate con los que mejor cuentan la historia.
+2. Si una tarea programada pone el sistema en marcha, la primera línea es \`paso: T | ⏰ | <cuándo arranca y qué pone en marcha>\`. Si no la hay, no escribas T.
+3. Deja fuera los skills que solo se nombran de pasada o son una ayuda genérica.
+4. Usa las referencias tal cual (K1, K2…): la app las usa para abrir cada skill. Cada una, una sola vez.
+5. Cada frase empieza por un verbo en presente y dice qué hace ese skill y qué deja al siguiente. Palabras de la calle: sin tecnicismos, rutas ni nombres de archivo.
+6. Un emoji distinto por paso. No uses el carácter | dentro de los textos.`;
 
   const sysRef = (i) => 'K' + (i + 1);
 
@@ -427,9 +424,13 @@ Objetivo: que se vea de un vistazo cómo se reparten el trabajo los skills: qui�
     return `${task}RELACIONES DETECTADAS POR LA APP (orientativas; mandan los textos): ${calls}\n\nSKILLS DEL SISTEMA\n\n${list}`;
   }
 
-  /** Keeps a diagram only if at least two of its nodes are skills of the system. */
-  function systemNodes(sys, mermaid) {
-    return sys.members.map((m, i) => sysRef(i)).filter((ref) => new RegExp('(^|[^\\w])' + ref + '($|[^\\w])', 'm').test(mermaid));
+  /** Keeps a diagram only if at least two of its cards are skills of the system. */
+  function systemNodes(sys, diagrama) {
+    const refs = new Set(sys.members.map((m, i) => sysRef(i)));
+    const seen = new Set();
+    // Only what the app can open or name: the skills of the system, once each, and the task if there is one.
+    diagrama.fases = diagrama.fases.filter((f) => (f.id === 'T' ? !!sys.task : refs.has(f.id)) && !seen.has(f.id) && seen.add(f.id));
+    return diagrama.fases.filter((f) => f.id !== 'T');
   }
 
   const sysFlight = new Map();
@@ -437,16 +438,15 @@ Objetivo: que se vea de un vistazo cómo se reparten el trabajo los skills: qui�
   /** Names one system and draws how its skills share the work. */
   ai.makeSystem = (sys, opts = {}) => {
     if (sysFlight.has(sys.key)) return sysFlight.get(sys.key);
-    const fix = opts.fixError ? `\n\nEl diagrama anterior no se pudo dibujar. Error de Mermaid: «${String(opts.fixError).slice(0, 300)}». Escríbelo de nuevo, más simple y respetando la sintaxis segura.` : '';
     ai.working.cards++;
     ai.changed();
     const promise = ai
-      .run(SYSTEM_RULES + fix + '\n\n' + systemMaterial(sys), { priority: true })
+      .run(SYSTEM_RULES + '\n\n' + systemMaterial(sys), { priority: true })
       .promise.then(async (text) => {
         const b = blocks(text);
         const field = (name) => ((new RegExp('^' + name + ':\\s*(.+)$', 'mi').exec(b.SISTEMA || '') || [])[1] || '').replace(/^["«]|["»]$/g, '').trim();
-        const diagrama = parseDiagram(b.DIAGRAMA);
-        if (!diagrama || systemNodes(sys, diagrama.mermaid).length < 2) throw new Error('Claude ha respondido con un formato que no entiendo. Vuelve a intentarlo.');
+        const diagrama = parseDiagram(b.DIAGRAMA, true);
+        if (!diagrama || systemNodes(sys, diagrama).length < 2) throw new Error('Claude ha respondido con un formato que no entiendo. Vuelve a intentarlo.');
         await AS.systemPut(sys, { nombre: field('nombre'), resumen: field('resumen'), diagrama, modelo: AS.state.model });
         return sys.card;
       })

@@ -45,6 +45,7 @@
     if (ai.working.prepare || !AS.state.autoCards || !ai.usable()) return;
     const todo = () => [
       ...AS.data.skills.filter((s) => !AS.hasCard(s) && !gaveUp.has(s.key)).map((s) => ['skill', s.key]),
+      ...AS.data.skills.filter((s) => AS.hasCard(s) && !AS.hasDiagram(s) && !gaveUp.has(s.key)).map((s) => ['diagram', s.key]),
       ...AS.data.systems.filter((y) => !AS.hasSystemCard(y) && !gaveUp.has(y.key)).map((y) => ['system', y.key]),
     ];
     const jobs = todo();
@@ -55,9 +56,10 @@
       while (jobs.length && !work.stopped && AS.state.autoCards) {
         const [kind, key] = jobs.shift();
         // Looked up again each time: the folders may have been read anew meanwhile.
-        const it = kind === 'skill' ? AS.data.skills.find((s) => s.key === key) : AS.data.systems.find((y) => y.key === key);
+        const it = kind === 'system' ? AS.data.systems.find((y) => y.key === key) : AS.data.skills.find((s) => s.key === key);
         try {
           if (it && kind === 'skill' && !AS.hasCard(it)) await ai.makeCard(it);
+          if (it && kind === 'diagram' && AS.hasCard(it) && !AS.hasDiagram(it)) await ai.makeDiagram(it);
           if (it && kind === 'system' && !AS.hasSystemCard(it)) await ai.makeSystem(it);
         } catch (e) {
           // No account or no quota left: stop here and leave the rest for the next look.
