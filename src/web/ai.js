@@ -5,7 +5,7 @@
 // - card: the description (a README) and the diagram of one skill;
 // - system: the name and the diagram of a group of skills that work together;
 // - ask: a synthetic answer to a question, with the skills it rests on.
-// Answers come back in line-based blocks with delimiters, not JSON: Markdown and Mermaid
+// Answers come back in line-based blocks with delimiters, not JSON: Markdown and diagrams
 // survive that untouched.
 (function () {
   const AS = window.AS;
@@ -263,6 +263,9 @@ ${list}`;
 
   // ---------- card: description and diagram ----------
 
+  /** The drawings Claude can put on a card, one per line: «nombre (para qué sirve)». */
+  const DRAWINGS = AS.drawings.list.map((d) => `   ${d.id} (${d.usa})`).join('\n');
+
   const CARD_RULES = `Analiza este skill y devuelve dos bloques, con estos delimitadores exactos y en este orden:
 
 <<<DESCRIPCION>>>
@@ -279,7 +282,7 @@ Omite las secciones sin contenido. Máximo 320 palabras. Nombra otros skills ent
 
 <<<DIAGRAMA>>>
 titulo: <frase corta y llana: qué consigue el skill>
-fase: <emoji> | <nombre de la fase, de 1 a 3 palabras> | <qué pasa en esa fase, una frase de 8 a 16 palabras>
+fase: <dibujo> | <nombre de la fase, de 1 a 3 palabras> | <qué pasa en esa fase, una frase de 8 a 16 palabras>
 <<<FIN>>>
 
 REGLAS DEL DIAGRAMA
@@ -289,14 +292,16 @@ Objetivo: que una persona de 15 años que no conoce el skill entienda cómo trab
 3. Cuenta solo el camino normal, de principio a fin. Sin ramas, sin excepciones, sin «si falla».
 4. Palabras de la calle: nada de tecnicismos, rutas, nombres de archivo, nombres de otros skills ni siglas.
 5. Cada frase empieza por un verbo en presente y dice qué pasa y para qué: «Lee la grabación y separa quién dice qué».
-6. Un emoji distinto por fase, que ilustre lo que ocurre en ella.
+6. <dibujo> es una ilustración de esta lista, la que mejor cuente lo que ocurre en la fase. Escribe solo su nombre, tal cual, y no repitas dibujo si otro también sirve:
+${DRAWINGS}
 7. No uses el carácter | dentro de los textos.`;
 
   const clean = (t) => String(t || '').replace(/[`"*<>]/g, '').replace(/\s+/g, ' ').trim();
 
   /**
-   * The «titulo / fase: emoji | nombre | frase» block Claude writes for a diagram: a handful of
-   * phases, not every step. In a system each line is «paso: K2 | emoji | frase».
+   * The «titulo / fase: dibujo | nombre | frase» block Claude writes for a diagram: a handful of
+   * phases, not every step. In a system each line is «paso: K2 | dibujo | frase». The drawing is
+   * one of the library's (drawings.js); a name it does not have becomes the fallback.
    */
   function parseDiagram(raw, system) {
     if (!raw) return null;
@@ -308,14 +313,14 @@ Objetivo: que una persona de 15 años que no conoce el skill entienda cómo trab
       const parts = m[1].split('|').map((x) => x.trim());
       if (system) {
         if (parts.length < 3 || !/^(T|K\d+)$/.test(parts[0])) continue;
-        fases.push({ id: parts[0], emoji: parts[1].slice(0, 8), texto: clean(parts.slice(2).join(' ')) });
+        fases.push({ id: parts[0], dibujo: AS.drawings.find(parts[1]) || (parts[0] === 'T' ? 'reloj' : AS.drawings.fallback), texto: clean(parts.slice(2).join(' ')) });
       } else {
         if (parts.length < 3) continue;
-        fases.push({ emoji: parts[0].slice(0, 8), titulo: clean(parts[1]), texto: clean(parts.slice(2).join(' ')) });
+        fases.push({ dibujo: AS.drawings.find(parts[0]) || AS.drawings.fallback, titulo: clean(parts[1]), texto: clean(parts.slice(2).join(' ')) });
       }
     }
     if (fases.length < 2) return null;
-    return { v: 2, titulo, fases: fases.slice(0, system ? 7 : 5) };
+    return { v: 3, titulo, fases: fases.slice(0, system ? 7 : 5) };
   }
 
   function parseCard(text) {
@@ -398,17 +403,19 @@ resumen: <una frase de 90 a 150 caracteres: qué consigue el sistema de principi
 
 <<<DIAGRAMA>>>
 titulo: <frase corta y llana: qué consiguen juntos>
-paso: <T o la referencia del skill: K1, K2…> | <emoji> | <qué aporta ese skill al conjunto, una frase de 8 a 16 palabras>
+paso: <T o la referencia del skill: K1, K2…> | <dibujo> | <qué aporta ese skill al conjunto, una frase de 8 a 16 palabras>
 <<<FIN>>>
 
 REGLAS DEL DIAGRAMA
 Objetivo: que una persona de 15 años entienda cómo se pasan el trabajo estos skills con solo mirar unas pocas tarjetas en fila.
 1. Una línea \`paso:\` por skill que de verdad participa, en el orden en que trabajan. Entre 2 y 6 líneas; si hay más skills, quédate con los que mejor cuentan la historia.
-2. Si una tarea programada pone el sistema en marcha, la primera línea es \`paso: T | ⏰ | <cuándo arranca y qué pone en marcha>\`. Si no la hay, no escribas T.
+2. Si una tarea programada pone el sistema en marcha, la primera línea es \`paso: T | reloj | <cuándo arranca y qué pone en marcha>\`. Si no la hay, no escribas T.
 3. Deja fuera los skills que solo se nombran de pasada o son una ayuda genérica.
-4. Usa las referencias tal cual (K1, K2…): la app las usa para abrir cada skill. Cada una, una sola vez.
+4. Usa las referencias tal cual (K1, K2…): la app las usa para abrir cada skill. Cada una, una sola vez. Dentro de las frases no escribas referencias: di «el primer skill», «el siguiente» o lo que hace.
 5. Cada frase empieza por un verbo en presente y dice qué hace ese skill y qué deja al siguiente. Palabras de la calle: sin tecnicismos, rutas ni nombres de archivo.
-6. Un emoji distinto por paso. No uses el carácter | dentro de los textos.`;
+6. <dibujo> es una ilustración de esta lista, la que mejor cuente lo que hace ese skill. Escribe solo su nombre, tal cual, y no repitas dibujo si otro también sirve:
+${DRAWINGS}
+7. No uses el carácter | dentro de los textos.`;
 
   const sysRef = (i) => 'K' + (i + 1);
 

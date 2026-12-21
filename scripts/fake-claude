@@ -81,10 +81,10 @@ No sobrescribe nada: si el archivo existe, crea otro con sufijo.
 
 <<<DIAGRAMA>>>
 titulo: Del material en bruto a la nota archivada
-fase: 📥 | Recoge | Lee la carpeta y ordena lo que encuentra por su fecha original
-fase: 🧠 | Entiende | Escucha cada grabación y la pasa a texto limpio y ordenado
-fase: ✍️ | Escribe | Redacta una nota clara con lo importante y lo que queda pendiente
-fase: 📦 | Guarda | Deja la nota en su sitio y apunta qué ha hecho
+fase: bandeja | Recoge | Lee la carpeta y ordena lo que encuentra por su fecha original
+fase: microfono | Entiende | Escucha cada grabación y la pasa a texto limpio y ordenado
+fase: lapiz | Escribe | Redacta una nota clara con lo importante y lo que queda pendiente
+fase: carpeta | Guarda | Deja la nota en su sitio y apunta qué ha hecho
 <<<FIN>>>"""
 
 
@@ -95,12 +95,12 @@ def diagram_only():
 def system():
     refs = re.findall(r"^=== \[(K\d+)\] (\S+)", prompt, re.M)
     has_task = "TAREA PROGRAMADA QUE LO PONE EN MARCHA" in prompt
-    emojis = ["📥", "🧠", "✍️", "📦", "🚀", "🔎", "🧹"]
+    drawings = ["bandeja", "microfono", "lapiz", "carpeta", "cohete", "lupa", "brillo"]
     steps = []
     if has_task:
-        steps.append("paso: T | ⏰ | Arranca sola cada semana y pone en marcha el primer skill")
+        steps.append("paso: T | reloj | Arranca sola cada semana y pone en marcha el primer skill")
     for i, (ref, name) in enumerate(refs[:6]):
-        steps.append(f"paso: {ref} | {emojis[i % len(emojis)]} | Hace su parte del trabajo y deja el resultado listo para el siguiente")
+        steps.append(f"paso: {ref} | {drawings[i % len(drawings)]} | Hace su parte del trabajo y deja el resultado listo para el siguiente")
     code = "\n".join(steps)
     return f"""<<<SISTEMA>>>
 nombre: Sistema de {title(refs[0][1]).lower()}

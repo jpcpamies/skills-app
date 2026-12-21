@@ -118,7 +118,7 @@
   };
   AS.hasCard = (s) => !!(s.card && s.card.hash === s.hash && s.card.readme);
   /** The diagram in today's form: a few phases. Older ones (a circuit of steps) are drawn again. */
-  AS.hasDiagram = (s) => AS.hasCard(s) && !!(s.card.diagrama && s.card.diagrama.v === 2);
+  AS.hasDiagram = (s) => AS.hasCard(s) && !!(s.card.diagrama && s.card.diagrama.v === 3);
   AS.hasSummary = (s) => !!(s.card && s.card.hash === s.hash && s.card.resumen);
   AS.findSkill = (name) => {
     const n = AS.norm(name).replace(/^\//, '');
@@ -349,9 +349,9 @@
     const direct = new Set(system.direct);
     // The ones the routine launches first; six cards at most, as in Claude's drawing.
     const order = members.map((m, i) => ({ m, i })).sort((a, b) => (direct.has(b.m) ? 1 : 0) - (direct.has(a.m) ? 1 : 0)).slice(0, 6);
-    const fases = order.map(({ m, i }) => ({ id: 'K' + (i + 1), emoji: '🧩', texto: AS.hasSummary(m) ? AS.summaryOf(m) : '' }));
-    if (task) fases.unshift({ id: 'T', emoji: '⏰', texto: task.name });
-    return { v: 2, titulo: system.fallbackName, fases, borrador: true };
+    const fases = order.map(({ m, i }) => ({ id: 'K' + (i + 1), dibujo: 'piezas', texto: AS.hasSummary(m) ? AS.summaryOf(m) : '' }));
+    if (task) fases.unshift({ id: 'T', dibujo: 'reloj', texto: task.name });
+    return { v: 3, titulo: system.fallbackName, fases, borrador: true };
   }
 
   function makeSystem(id, fields) {
@@ -441,7 +441,7 @@
   AS.systemSummary = (sys) =>
     (sys.card && sys.card.hash === sys.hash && sys.card.resumen) ||
     (sys.task ? `La tarea programada «${sys.task.name}» pone en marcha ${AS.plural(sys.members.length, 'skill', 'skills')}.` : `${AS.plural(sys.members.length, 'skill', 'skills')} que se nombran entre sí.`);
-  AS.hasSystemCard = (sys) => !!(sys.card && sys.card.hash === sys.hash && sys.card.diagrama && sys.card.diagrama.v === 2);
+  AS.hasSystemCard = (sys) => !!(sys.card && sys.card.hash === sys.hash && sys.card.diagrama && sys.card.diagrama.v === 3);
   AS.systemPut = async (sys, patch) => {
     const card = Object.assign({}, patch, { hash: sys.hash, id: sys.id, at: new Date().toISOString() });
     sys.card = card;

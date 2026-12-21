@@ -245,10 +245,6 @@ code { font: 12.5px/1.4 ui-monospace, 'SF Mono', Menlo, monospace; }
 .sys-bar .backlink { margin-left: -10px; margin-right: 4px; flex: none; }
 .sys-error { flex: none; padding: 9px var(--pad); background: #fff6e5; color: #6b4a00; font-size: 13px; }
 .board-action { position: absolute; right: 18px; top: 16px; cursor: default; }
-.stage g.skill-node { cursor: pointer; }
-.stage g.skill-node:hover { filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.28)); }
-.node-ring { position: absolute; border: 2.5px solid var(--accent); border-radius: 12px; pointer-events: none; box-shadow: 0 0 0 4px rgba(109, 92, 246, 0.16); }
-.node-ring span { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -6px); padding: 2px 9px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .readme { max-width: 820px; padding: 28px var(--pad) 70px; }
 .readme .banner { margin: 0 0 20px; }
 .readme > .md > h1:first-child { display: none; }
@@ -270,7 +266,6 @@ code { font: 12.5px/1.4 ui-monospace, 'SF Mono', Menlo, monospace; }
 .board.grabbing { cursor: grabbing; }
 .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .stage.smooth { transition: transform 0.22s ease-out; }
-.stage > svg { display: block; overflow: visible; }
 .board-title { position: absolute; left: 18px; top: 16px; display: flex; flex-direction: column; gap: 2px; padding: 9px 14px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.92); border: 1px solid #ececf0; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); max-width: 420px; cursor: default; }
 .board-title b { font-size: 14px; font-weight: 600; }
 .board-title span { font-size: 12px; color: var(--faint); }
@@ -405,16 +400,28 @@ button.m-row.missing:hover { background: #fff4de; }
 .side-off .side { display: none; }
 @media (max-width: 860px) { .side-toggle { display: none; } }
 
-/* ---------- diagrams: cards of modelling clay ---------- */
+/* ---------- diagrams: illustrated cards (navy and orange on cream paper) ---------- */
 
-/* Mermaid measures the cards while it draws them, outside the board: these sizes apply there too. */
-svg[id^="mmd"] .nodeLabel { font-size: 15px; line-height: 1.36; font-weight: 500; }
-svg[id^="mmd"] .nodeLabel p { margin: 0; }
-svg[id^="mmd"] .nodeLabel strong { display: block; font-size: 18.5px; font-weight: 750; letter-spacing: -0.01em; margin: 6px 0 5px; }
-svg[id^="mmd"] .nodeLabel br { display: none; }
-.stage.clay .edgePaths path, .stage.clay .flowchart-link { stroke: #cfc8ea !important; stroke-width: 8px !important; stroke-linecap: round; fill: none; }
-.stage.clay marker path { fill: #cfc8ea !important; stroke: #cfc8ea !important; }
-.stage.clay .cluster rect { fill: none !important; stroke: none !important; }
-.clay-badge { position: absolute; z-index: 2; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; line-height: 1; background: #fffdf8; box-shadow: inset 0 -5px 0 #e6e0d2, inset 0 3px 2px #fff, 0 6px 12px rgba(42, 31, 85, 0.22); }
-.stage.clay g.skill-node { cursor: pointer; }
-.stage.clay .node-ring { border-radius: 38px; }
+.board.pro { background-color: #fbf8f2; background-image: radial-gradient(circle, #e2d9c6 1.1px, transparent 1.3px); }
+.stage.pro { display: flex; flex-direction: column; align-items: flex-start; gap: 58px; width: max-content; user-select: none; -webkit-user-select: none; }
+.pro-row { display: flex; align-items: stretch; }
+.pro-arrow { flex: none; width: 46px; display: grid; place-items: center; }
+.pro-arrow svg { width: 46px; height: 17px; display: block; }
+.pro-turn { position: absolute; left: 0; top: 0; pointer-events: none; }
+.pro-turn svg { display: block; overflow: visible; }
+.pro-card { position: relative; flex: none; width: 236px; min-height: 296px; padding: 20px 20px 24px; border-radius: 22px; background: #f6f0e3; border: 1px solid #e9dfcb; box-shadow: 0 1px 1px rgba(33, 58, 92, 0.05), 0 14px 30px rgba(33, 58, 92, 0.1); }
+/* a soft light behind the drawing and the grain of the paper */
+.pro-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(circle at 50% 28%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 60%); }
+.pro-card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: multiply; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.35  0 0 0 0 0.28  0 0 0 0 0.16  0 0 0 0.11 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.pro-card > * { position: relative; z-index: 1; }
+.pro-art { width: 128px; height: 128px; margin: 2px auto 12px; }
+.pro-art svg { display: block; width: 100%; height: 100%; }
+.pro-step { font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #c05f26; }
+.pro-card h3 { margin: 5px 0 7px; font-size: 19px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; color: #1d3250; overflow-wrap: anywhere; }
+.pro-card p { margin: 0; font-size: 14.5px; line-height: 1.42; color: #55637a; }
+.pro-card.task { border: 1.5px dashed #9fb0c8; }
+.pro-card.current { box-shadow: 0 0 0 3px #fbf8f2, 0 0 0 6px #213a5c, 0 14px 30px rgba(33, 58, 92, 0.14); }
+.pro-card > .pro-tag { position: absolute; left: 50%; top: -15px; transform: translateX(-50%); padding: 3px 12px 4px; border-radius: 999px; background: #e17c3b; color: #fff; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.pro-card.skill-node { cursor: pointer; transition: box-shadow 0.15s ease-out, border-color 0.15s ease-out; }
+/* The card stays where it is under the pointer: only its shadow and its edge change. */
+.pro-card.skill-node:hover { border-color: #c9b995; box-shadow: 0 1px 1px rgba(33, 58, 92, 0.06), 0 18px 38px rgba(33, 58, 92, 0.2); }

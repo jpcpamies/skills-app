@@ -214,7 +214,7 @@
       row('Actualizaciones', 'La app busca una versión nueva al abrirse y una vez al día.', h('button.btn.small.outline', { onclick: () => AS.native.call('update.check') }, 'Buscar ahora')),
       row('Ajustes', info.statePath, h('button.btn.small.outline', { onclick: () => AS.native.call('file.reveal', { path: info.statePath }) }, 'Mostrar')),
       row('Fichas generadas', info.cachePath, h('button.btn.small.outline', { onclick: () => AS.native.call('file.reveal', { path: info.cachePath }) }, 'Mostrar')),
-      h('p.set-note', 'Los diagramas se dibujan con Mermaid (licencia MIT). La app no es un producto de Anthropic ni está avalada por ella.'),
+      h('p.set-note', 'Las actualizaciones las hace Sparkle (licencia MIT). La app no es un producto de Anthropic ni está avalada por ella.'),
     ];
   }
 
