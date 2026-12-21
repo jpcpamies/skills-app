@@ -1,14 +1,19 @@
 #!/bin/bash
 # Release build: universal (Apple silicon + Intel) Archivador Skills.app, ad hoc signed,
-# zipped into dist/Archivador Skills-<version>.zip ready to attach to a GitHub Release.
+# packed into dist/Archivador-Skills-<version>.dmg ready to attach to a GitHub Release.
+# The disk image opens a Finder window with the app, the Applications folder
+# and an arrow: installing is dragging one onto the other.
 # Usage: scripts/release.sh            (version is read from src/Info.plist)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" src/Info.plist)
 MIN_OS=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" src/Info.plist)
-APP="dist/Archivador Skills.app"
-ZIP="dist/Archivador-Skills-$VERSION.zip"
+# The staging folder ends in .noindex so Spotlight and Launchpad never list this copy
+# as a second Archivador Skills; it is unregistered and deleted once the disk image exists.
+APP="dist/stage.noindex/Archivador Skills.app"
+DMG="dist/Archivador-Skills-$VERSION.dmg"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 rm -rf dist && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 TMP=$(mktemp -d)
@@ -32,6 +37,23 @@ iconutil -c icns "$TMP/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns
 codesign --force --sign - "$APP"
 codesign --verify --strict "$APP"
 
-ditto -c -k --keepParent "$APP" "$ZIP"
-shasum -a 256 "$ZIP" | tee "$ZIP.sha256"
-echo "Ready: $ZIP"
+# Disk image with the drag-to-Applications window (layout in scripts/dmg-settings.py).
+# dmgbuild writes the Finder layout itself, so no Finder automation is needed.
+VENV=".dmgbuild"
+if [ ! -x "$VENV/bin/dmgbuild" ]; then
+  python3 -m venv "$VENV"
+  "$VENV/bin/pip" install --quiet dmgbuild
+fi
+# The guide past the first-launch notice travels in the image, next to the app.
+cp src/dmg-guide.html "$TMP/Primeros pasos.html"
+swiftc -swift-version 5 src/dmg-background.swift -o "$TMP/dmg-background"
+"$TMP/dmg-background" "$TMP/bg.png" 1
+"$TMP/dmg-background" "$TMP/bg@2x.png" 2
+tiffutil -cathidpicheck "$TMP/bg.png" "$TMP/bg@2x.png" -out "$TMP/background.tiff" 2>/dev/null
+"$VENV/bin/dmgbuild" -s scripts/dmg-settings.py -D app="$APP" -D guide="$TMP/Primeros pasos.html" -D background="$TMP/background.tiff" "Archivador Skills" "$DMG"
+
+"$LSREGISTER" -u "$PWD/$APP" >/dev/null 2>&1 || true
+rm -rf dist/stage.noindex
+
+shasum -a 256 "$DMG" | tee "$DMG.sha256"
+echo "Ready: $DMG"

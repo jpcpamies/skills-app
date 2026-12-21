@@ -115,18 +115,23 @@ Archivador Skills no es un visor de carpetas: Claude lee cada skill y escribe lo
 
 ## Instalación
 
-1. Descarga `Archivador-Skills-<versión>.zip` desde [Releases](../../releases/latest).
-2. Haz doble clic en el zip para descomprimirlo.
-3. Arrastra **Archivador Skills** a la carpeta **Aplicaciones**.
-4. Ábrela. La primera vez, macOS te avisará de que no puede verificar la app (ver abajo).
+1. Descarga `Archivador-Skills-<versión>.dmg` desde [Releases](../../releases/latest).
+2. Ábrelo con doble clic: aparece una ventana con Archivador Skills, una flecha y la carpeta Aplicaciones.
+3. Arrastra **Archivador Skills** sobre **Aplicaciones**.
+4. Expulsa el disco «Archivador Skills» y abre la app desde Aplicaciones. La primera vez, macOS te avisará de que no puede verificarla (ver abajo).
 
 ### Primera apertura: aviso de macOS
 
-La app todavía no está firmada con un certificado de desarrollador de Apple, así que macOS la bloquea la primera vez:
+La propia imagen de disco lo explica: la ventana de instalación muestra los tres pasos y el archivo **Primeros pasos** incluye un botón que abre Ajustes del Sistema en el sitio correcto.
 
-1. Intenta abrirla y cierra el aviso.
+La app todavía no está firmada con un certificado de desarrollador de Apple, así que macOS la bloquea la primera vez. Para abrirla:
+
+1. Intenta abrirla y cierra el aviso con **Aceptar**. No pulses «Trasladar a la papelera»: eso borra la app recién instalada.
 2. Ve a **Ajustes del Sistema › Privacidad y seguridad**.
 3. Baja hasta el mensaje sobre «Archivador Skills» y pulsa **Abrir igualmente**.
+4. Confirma con tu contraseña. A partir de ahí se abre con normalidad.
+
+En macOS 14 o anterior es más corto: clic derecho sobre Archivador Skills en Aplicaciones, **Abrir**, y otra vez **Abrir** en el aviso.
 
 ## Primeros pasos
 
@@ -159,7 +164,7 @@ Con la app abierta, Claude escribe en segundo plano el resumen y la ficha de cad
 ```bash
 scripts/build.sh              # compila, firma e instala en /Applications
 scripts/build.sh --no-install # solo compila en build/
-scripts/release.sh            # binario universal + zip en dist/
+scripts/release.sh            # binario universal + imagen de disco (.dmg) en dist/
 python3 scripts/dev.py --fake # la interfaz en el navegador, con un Claude simulado
 ```
 
