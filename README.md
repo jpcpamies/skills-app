@@ -13,6 +13,12 @@
   <a href="../../releases/latest"><b>⬇︎ Descargar la última versión</b></a>
 </p>
 
+<p align="center">
+  <img src="docs/capturas/portada.png" width="880" alt="Portada de Archivador Skills: la lista de skills por categorías, con el resumen que Claude escribe de cada uno">
+</p>
+
+<p align="center"><sub>Las capturas de esta página usan una biblioteca de ejemplo.</sub></p>
+
 ---
 
 ## Por qué existe
@@ -27,11 +33,9 @@ Con todo en un sitio y bien ordenado puedes entender lo que tienes, ver qué ski
 
 El **Espejo** pone frente a frente lo instalado y lo guardado. Una fila por skill y una columna por sitio:
 
-| Skill | Tu repositorio | Claude Code | Claude Cowork | ChatGPT · Codex | Grokbot |
-|---|:-:|:-:|:-:|:-:|:-:|
-| Guion de YouTube | ✓ | ✓ | ✓ | | |
-| Handoff | **Falta** | ✓ | — | | |
-| Maquetador de documentos | ✓ | — | — | ✓ | |
+<p align="center">
+  <img src="docs/capturas/espejo.png" width="880" alt="El Espejo: una fila por skill y una columna por sitio, con los que faltan en tu repositorio arriba">
+</p>
 
 De un vistazo ves tres cosas:
 
@@ -79,6 +83,11 @@ Archivador Skills no es un visor de carpetas: Claude lee cada skill y escribe lo
 
 - **Barra lateral.** Solo lo esencial: Skills, Sistemas de skills y Espejo. Las categorías se despliegan al pulsar su título y «Ajustes» guarda lo demás (tu cuenta de Claude, volver a leer las carpetas). Se pliega con el botón junto a los semáforos o con ⌥⌘S.
 - **Portada.** Un buscador, un filtro por aplicación (Claude, ChatGPT, Grokbot) y las categorías en una barra que se queda fija arriba. Cada skill lleva su título y una frase escrita por Claude que dice para qué sirve.
+
+<p align="center">
+  <img src="docs/capturas/ficha.png" width="880" alt="Ficha de un skill: la descripción escrita por Claude">
+</p>
+
 - **Pregunta por uso.** Escribe «¿qué skills uso para los vídeos de YouTube?» y pulsa Intro. Claude responde y te enseña los skills agrupados por aplicación y por superficie (Claude Code, Claude Cowork).
 - **Fichas por adelantado.** Tras leer tus carpetas, Claude prepara en segundo plano la ficha de cada skill y el dibujo de cada sistema, para que se abran al instante. Se guardan en tu Mac y solo se rehacen si el skill cambia. Se puede apagar en Ajustes › Fichas.
 - **Siempre al día, sin cerrarse.** La app vuelve a mirar tus carpetas cada cinco minutos y cuando vuelves a ella: un skill nuevo o cambiado aparece solo y Claude lo prepara. Lo ya escrito queda guardado; si cierras la app a medias, al abrirla sigue por donde iba.
@@ -86,7 +95,17 @@ Archivador Skills no es un visor de carpetas: Claude lee cada skill y escribe lo
   - **Descripción**: un README escrito por Claude (qué hace, cuándo usarlo, qué necesita, qué entrega).
   - **Cómo funciona el skill**: un diagrama elegido por Claude según el skill (flujo, secuencia, estados…), sobre una pizarra con notas que explican los pasos clave y una leyenda de colores. Se puede mover y ampliar; los botones −, + y «ajustar» están abajo a la derecha.
   - **Sistemas de skills**: el sistema del que forma parte, dibujado en la misma pizarra. Cada skill del dibujo se puede pulsar para abrir su ficha y seguir el recorrido. Si pertenece a varios sistemas, primero ves una tarjeta por sistema.
+
+<p align="center">
+  <img src="docs/capturas/diagrama.png" width="880" alt="Cómo funciona el skill: un diagrama sobre una pizarra, con notas y leyenda">
+</p>
+
 - **Sistemas de skills.** Un skill hace una sola cosa; un sistema son varios trabajando juntos. La app los detecta (una tarea programada y los skills que encadena, o skills que se nombran entre sí) y Claude les pone nombre y explica cómo se reparten el trabajo.
+
+<p align="center">
+  <img src="docs/capturas/sistemas.png" width="880" alt="Sistemas de skills: una tarea programada y los skills que encadena, cada uno abre su ficha">
+</p>
+
 - **Dónde se usa.** Bajo el nombre, la etiqueta de Claude Code, Claude Cowork o ambos. Si el skill forma parte de una tarea programada, aparece «Programada»: al pasar el ratón dice cuál y permite abrirla.
 
 ## Requisitos
@@ -113,10 +132,10 @@ La app todavía no está firmada con un certificado de desarrollador de Apple, a
 
 1. **Elige tu repositorio de skills.** Es la carpeta donde quieres tenerlo todo. Puede estar vacía o tener ya tus skills (una carpeta por skill con su `SKILL.md`, dentro de carpetas de categoría).
 2. **Conecta Claude.** Si la app dice que falta iniciar sesión, pulsa **Iniciar sesión**: se abre tu navegador, entras con tu cuenta de Claude y la app sigue sola. La sesión la guarda Claude Code, no la app.
-3. **Abre el Espejo** (botón arriba a la derecha) y guarda en tu repositorio lo que tengas instalado y te falte.
+3. **Abre el Espejo** (en la barra lateral) y guarda en tu repositorio lo que tengas instalado y te falte.
 4. **Añade ChatGPT y Grokbot** si los usas, en Ajustes › Carpetas. Para Grokbot vale una carpeta de documentos sueltos (`.md` o `.txt`): cada uno cuenta como una habilidad.
 
-Claude escribe los resúmenes al abrir la app y la ficha de cada skill la primera vez que lo abres. Todo queda guardado y solo se rehace si el skill cambia.
+Con la app abierta, Claude escribe en segundo plano el resumen y la ficha de cada skill y el dibujo de cada sistema. Todo queda guardado en tu Mac y solo se rehace si el skill cambia; si cierras la app a medias, sigue donde lo dejó.
 
 ## Tu cuenta de Claude y tus datos
 
@@ -147,5 +166,6 @@ python3 scripts/dev.py --fake # la interfaz en el navegador, con un Claude simul
 - `src/main.swift`: la app nativa (ventana, menús, lectura de carpetas, llamada a `claude`).
 - `src/web/`: la interfaz (HTML, CSS y JavaScript sin dependencias, más Mermaid para los diagramas).
 - `scripts/fake-claude`: sustituto de `claude` para probar sin cuenta (`ARCHIVADOR_CLAUDE_BIN=scripts/fake-claude`).
+- `ARCHIVADOR_HOME=<carpeta>`: hace que la app lea lo instalado de esa carpeta en vez de tu carpeta de usuario, para demos y capturas con una biblioteca de ejemplo.
 
 Archivador Skills no es un producto de Anthropic ni está avalado por ella. Los diagramas se dibujan con [Mermaid](https://mermaid.js.org) (licencia MIT).

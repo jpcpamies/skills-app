@@ -19,4 +19,6 @@
 - Fichas por adelantado: Claude prepara en segundo plano la ficha de cada skill y el dibujo de cada sistema, para que se abran al instante.
 - La app revisa sola las carpetas cada cinco minutos y al volver a ella; lo que Claude deja a medias se reanuda al abrirla.
 - Una versión nueva instalada con la app abierta se carga sin cerrarla; si cambia el programa, la app ofrece reiniciar.
+- Icono nuevo: una pieza de construcción de 2×2, con el estilo del resto de apps.
+- Claude sigue trabajando con la ventana oculta o la pantalla bloqueada.
 - El inicio de sesión en Claude se hace sin mostrar el Terminal. Las barras de scroll no se dibujan.
