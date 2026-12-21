@@ -55,7 +55,7 @@
       h(
         'div.d-top.m-top',
         h('button.backlink', { onclick: () => mirror.close() }, AS.icon('back', 16), 'Archivador'),
-        h('div.m-head', h('h1', 'Espejo'), h('p', 'Cada fila es un skill. «Tu repositorio» es tu carpeta de skills; las demás columnas dicen en qué aplicación está instalado.'), repo ? h('p.dialog-path', repo, ' · organizado ', AS.repoLayout() === 'plataforma' ? 'por plataforma, superficie y categoría' : 'por categoría') : null),
+        h('div.m-head', h('h1', 'Espejo'), h('p', 'Cada fila es un skill. «Tu repositorio» es tu carpeta de skills; las demás columnas dicen en qué aplicación está instalado.'), repo ? h('p.dialog-path', AS.shortPath(repo), ' · organizado ', AS.repoLayout() === 'plataforma' ? 'por plataforma, superficie y categoría' : 'por categoría') : null),
         h(
           'div.seg.m-seg',
           FILTERS.map(([id, label]) => h('button', { class: mirror.filter === id ? 'on' : '', onclick: () => { mirror.filter = id; render(); } }, label, h('span.seg-n', count(id)))),

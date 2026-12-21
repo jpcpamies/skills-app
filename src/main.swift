@@ -22,6 +22,9 @@ import WebKit
 
 let fm = FileManager.default
 let home = fm.homeDirectoryForCurrentUser.path
+/// Where «~» points when reading skills. Only differs from `home` for demos and tests, to show
+/// the app with a made-up library instead of the real one.
+let dataHome = ProcessInfo.processInfo.environment["ARCHIVADOR_HOME"] ?? home
 
 func argument(_ name: String) -> String? {
     let args = CommandLine.arguments
@@ -55,8 +58,8 @@ let workDir: URL = {
 let webDir = Bundle.main.resourceURL!.appendingPathComponent("web")
 
 func expand(_ path: String) -> String {
-    if path == "~" { return home }
-    if path.hasPrefix("~/") { return home + String(path.dropFirst(1)) }
+    if path == "~" { return dataHome }
+    if path.hasPrefix("~/") { return dataHome + String(path.dropFirst(1)) }
     return path
 }
 
@@ -370,6 +373,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         buildMenu()
 
         let config = WKWebViewConfiguration()
+        // Claude's work goes on with the window hidden or the screen locked: the page is not put to sleep.
+        for key in ["hiddenPageDOMTimerThrottlingEnabled", "pageVisibilityBasedProcessSuppressionEnabled"] {
+            let setter = "_set" + key.prefix(1).uppercased() + key.dropFirst() + ":"
+            if config.preferences.responds(to: NSSelectorFromString(setter)) { config.preferences.setValue(false, forKey: key) }
+        }
+        if argument("--snapshot") != nil {
+            // Pictures for the docs are taken without anyone looking: frames are not drawn then, so drawing is driven by a timer.
+            config.userContentController.addUserScript(WKUserScript(source: "window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 16);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "native")
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
@@ -548,7 +560,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         case "app.info":
             let info = Bundle.main.infoDictionary ?? [:]
-            replyHandler(["version": info["CFBundleShortVersionString"] as? String ?? "", "statePath": stateURL.path, "cachePath": cacheDir.path, "home": home], nil)
+            replyHandler(["version": info["CFBundleShortVersionString"] as? String ?? "", "statePath": stateURL.path, "cachePath": cacheDir.path, "home": dataHome], nil)
 
         case "clipboard.write":
             NSPasteboard.general.clearContents()

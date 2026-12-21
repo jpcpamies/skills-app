@@ -152,6 +152,7 @@
 
   async function start() {
     await AS.loadState();
+    AS.info = await AS.native.call('app.info').catch(() => ({}));
     try {
       const raw = await AS.native.call('cache.load');
       for (const [key, json] of Object.entries(raw || {})) {

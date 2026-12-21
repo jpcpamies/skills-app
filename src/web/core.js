@@ -121,6 +121,9 @@
       </svg>`,
     });
 
+  /** A path as people write it: «~/Documents/skills» instead of the full route to the home folder. */
+  AS.shortPath = (p) => (AS.info && AS.info.home && String(p).startsWith(AS.info.home + '/') ? '~' + String(p).slice(AS.info.home.length) : p);
+
   // ---------- native bridge ----------
 
   const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native;
