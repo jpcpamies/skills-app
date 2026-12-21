@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## Sin publicar — 2026-12-21
+
+- Diagramas nuevos: «Cómo funciona el skill» ya no es un circuito de pasos, sino de 3 a 5 fases en tarjetas de plastilina, con un dibujo, un nombre y una frase llana cada una. Sin ramas, notas ni leyenda.
+- Sistemas de skills con el mismo dibujo: una tarjeta por skill, en el orden en que trabajan; más de cuatro tarjetas van en dos filas.
+- Los diagramas hechos con el formato anterior se vuelven a dibujar solos, en segundo plano, sin reescribir la descripción.
+
 ## 0.1.0 — 2026-12-21
 
 - Primera versión: app nativa para Mac.

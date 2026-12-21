@@ -93,11 +93,11 @@ Archivador Skills no es un visor de carpetas: Claude lee cada skill y escribe lo
 - **Siempre al día, sin cerrarse.** La app vuelve a mirar tus carpetas cada cinco minutos y cuando vuelves a ella: un skill nuevo o cambiado aparece solo y Claude lo prepara. Lo ya escrito queda guardado; si cierras la app a medias, al abrirla sigue por donde iba.
 - **Ficha de cada skill**, con tres pestañas:
   - **Descripción**: un README escrito por Claude (qué hace, cuándo usarlo, qué necesita, qué entrega).
-  - **Cómo funciona el skill**: un diagrama elegido por Claude según el skill (flujo, secuencia, estados…), sobre una pizarra con notas que explican los pasos clave y una leyenda de colores. Se puede mover y ampliar; los botones −, + y «ajustar» están abajo a la derecha.
-  - **Sistemas de skills**: el sistema del que forma parte, dibujado en la misma pizarra. Cada skill del dibujo se puede pulsar para abrir su ficha y seguir el recorrido. Si pertenece a varios sistemas, primero ves una tarjeta por sistema.
+  - **Cómo funciona el skill**: el skill contado en 3 a 5 fases, cada una en una tarjeta de plastilina con su dibujo, su nombre y una frase llana. Sin ramas ni tecnicismos: pensado para entenderlo de un vistazo. Se puede mover y ampliar.
+  - **Sistemas de skills**: el sistema del que forma parte, contado igual: una tarjeta por skill, en el orden en que trabajan, con lo que aporta cada uno. Cada tarjeta se puede pulsar para abrir su ficha y seguir el recorrido. Si pertenece a varios sistemas, primero ves una tarjeta por sistema.
 
 <p align="center">
-  <img src="docs/capturas/diagrama.png" width="880" alt="Cómo funciona el skill: un diagrama sobre una pizarra, con notas y leyenda">
+  <img src="docs/capturas/diagrama.png" width="880" alt="Cómo funciona el skill: cuatro fases en tarjetas de plastilina">
 </p>
 
 - **Sistemas de skills.** Un skill hace una sola cosa; un sistema son varios trabajando juntos. La app los detecta (una tarea programada y los skills que encadena, o skills que se nombran entre sí) y Claude les pone nombre y explica cómo se reparten el trabajo.
