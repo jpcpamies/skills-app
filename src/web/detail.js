@@ -1,9 +1,10 @@
-// Archivador Skills web app · detail: one skill, with its description and its diagram.
+// Archivador Skills web app · detail: one skill, with its description, its diagram and
+// the systems of skills it belongs to.
 (function () {
   const AS = window.AS;
   const h = AS.h;
 
-  const detail = (AS.detail = { skill: null, tab: 'desc' });
+  const detail = (AS.detail = { skill: null, tab: 'desc', systemId: null });
   let root, bodyEl, tabsEl;
   let retried = new Set();
 
@@ -64,6 +65,13 @@
     return where.length ? 'Instalado en ' + where.join(', ').replace(/, ([^,]*)$/, ' y $1') : '';
   }
 
+  /** The system on screen, if the systems tab is showing one. */
+  function shownSystem(skill) {
+    if (detail.tab !== 'systems') return null;
+    const systems = skill.systems || [];
+    return systems.length === 1 ? systems[0] : systems.find((s) => s.id === detail.systemId) || null;
+  }
+
   // ---------- actions ----------
 
   function moreMenu(anchor, skill) {
@@ -73,6 +81,7 @@
       { label: 'Ver el texto original', icon: 'doc', onclick: () => showOriginal(skill) },
       'sep',
       { label: AS.hasCard(skill) ? 'Volver a generar la ficha' : 'Generar la ficha con Claude', icon: 'spark', onclick: () => generate(skill, true) },
+      shownSystem(skill) && { label: 'Volver a explicar este sistema', icon: 'spark', onclick: () => { const sys = shownSystem(skill); sys._broken = false; sys._retried = false; sys.card = null; explainSystem(sys); } },
     ].filter(Boolean));
   }
 
@@ -86,20 +95,18 @@
   /** Copies an installed skill into the user's folder, under the category they pick. */
   function archive(skill) {
     const app = skill.app;
-    const claudeRoot = AS.state.folders.claude[0];
-    const target = app === 'claude' ? claudeRoot : AS.state.folders[app][0] || (claudeRoot ? claudeRoot + '/' + AS.APPS[app].label : '');
-    if (!target) {
+    if (!AS.repoRoot()) {
       AS.toast('Primero añade tu carpeta de skills en Ajustes.');
       return;
     }
-    const existing = [...new Set(AS.data.skills.filter((s) => s.app === app && !s.unfiled && s.category !== 'General').map((s) => s.category))].sort();
+    const existing = AS.repoCategories(app);
     let chosen = existing[0] || '';
     const field = h('input.field', { type: 'text', placeholder: 'o escribe una categoría nueva', spellcheck: false, oninput: () => { chosen = field.value.trim(); sync(); } });
     const chips = h('div.pick-chips');
     const dest = h('p.dialog-path');
     const sync = () => {
       chips.replaceChildren(...existing.map((c) => h('button.chip', { class: c === chosen ? 'on' : '', onclick: () => { chosen = c; field.value = ''; sync(); } }, AS.catLabel(c))));
-      dest.textContent = [target, chosen, skill.name].filter(Boolean).join('/');
+      dest.textContent = AS.recordPath(skill, chosen);
     };
     sync();
     let close;
@@ -118,9 +125,9 @@
             'button.btn.primary',
             {
               onclick: async () => {
-                const category = chosen.replace(/[\/\\:]+/g, '-').trim();
+                if (!(await AS.allowWrite())) return;
                 try {
-                  await AS.native.call('skill.archive', { from: skill.dir, to: [target, category, skill.name].filter(Boolean).join('/') });
+                  await AS.createRecord(skill, chosen, true);
                   close();
                   AS.toast('Guardado en tu carpeta.');
                   detail.close();
@@ -234,10 +241,113 @@
     return holder;
   }
 
+  // ---------- systems: the skills this one works with ----------
+
+  function explainSystem(sys, fixError) {
+    if (AS.ai.isMakingSystem(sys)) return;
+    sys._tried = true;
+    sys._error = '';
+    AS.ai
+      .makeSystem(sys, { fixError })
+      .catch((e) => {
+        if (e.code !== 'cancelled') sys._error = e.message;
+      })
+      .finally(() => detail.skill && detail.tab === 'systems' && render());
+    if (detail.skill && detail.tab === 'systems') renderBody();
+  }
+
+  function systemCard(sys, skill) {
+    const others = sys.members.filter((m) => m !== skill);
+    return h(
+      'button.sys-card',
+      { onclick: () => { detail.systemId = sys.id; renderBody(); } },
+      h('span.sys-icon', AS.icon(sys.task ? 'clock' : 'link', 20)),
+      h(
+        'span.sys-text',
+        h('span.sys-name', AS.systemName(sys)),
+        h('span.sys-sum', AS.systemSummary(sys)),
+        h('span.sys-members', (sys.task ? 'Tarea programada · ' : '') + AS.plural(sys.members.length, 'skill', 'skills') + ' · con ' + others.slice(0, 3).map((m) => AS.titleOf(m)).join(', ') + (others.length > 3 ? ` y ${others.length - 3} más` : '')),
+      ),
+      AS.icon('chevron', 16),
+    );
+  }
+
+  function systemBoard(skill, sys) {
+    const explained = AS.hasSystemCard(sys) && !sys._broken;
+    const making = AS.ai.isMakingSystem(sys);
+    const d = explained ? sys.card.diagrama : sys.base;
+    const nodes = {};
+    sys.members.forEach((m, i) => {
+      nodes['K' + (i + 1)] = { current: m === skill, title: 'Abrir «' + AS.titleOf(m) + '»', onclick: () => detail.open(m, { tab: 'systems', systemId: sys.id }) };
+    });
+    const mine = 'K' + (sys.members.indexOf(skill) + 1);
+    const drawn = new RegExp('(^|[^\\w])' + mine + '($|[^\\w])', 'm').test(d.mermaid);
+    const diagrama = Object.assign({}, d, {
+      titulo: explained ? AS.systemName(sys) : sys.fallbackName,
+      leyenda: (d.leyenda || []).concat(
+        { clase: '-', texto: 'Haz clic en un skill para abrir su ficha' },
+        drawn ? [] : { clase: '-', texto: 'Claude ha dejado este skill fuera del dibujo: aquí solo se le nombra de pasada' },
+      ),
+    });
+    const count = AS.plural(sys.members.length, 'skill', 'skills');
+    const subtitle = explained ? (d.titulo ? d.titulo + ' · ' : '') + count : making ? 'Esquema automático · Claude lo está explicando…' : 'Esquema automático · ' + count;
+    const action = explained || making || AS.ai.status === 'no-cli' ? null : h('button.btn.small.primary', { onclick: () => (AS.ai.status === 'login' ? AS.app.login() : explainSystem(sys)) }, AS.icon('spark', 15), AS.ai.status === 'login' ? 'Iniciar sesión para explicarlo' : 'Explicar con Claude');
+    const holder = h('div.board-holder', h('div.board-wait', h('div.spinner')));
+    requestAnimationFrame(() =>
+      AS.diagram.mount(holder, diagrama, { nodes, subtitle, action }).catch((e) => {
+        const message = (e && (e.str || e.message)) || String(e);
+        if (!explained) {
+          holder.replaceChildren(h('div.readme', h('div.banner.soft', AS.icon('warn', 18), h('div.banner-text', 'No se puede dibujar este sistema.')), h('pre.original', d.mermaid)));
+          return;
+        }
+        // Claude's drawing does not parse: one more try, and the app's own sketch meanwhile.
+        sys._broken = true;
+        if (!sys._retried && AS.ai.usable()) {
+          sys._retried = true;
+          AS.ai.makeSystem(sys, { fixError: message }).then(() => { sys._broken = false; }).catch(() => {}).finally(() => detail.skill && detail.tab === 'systems' && render());
+        }
+        renderBody();
+      }),
+    );
+    // First visit: Claude names the system and explains it.
+    if (!explained && !making && !sys._tried && !sys._broken && AS.ai.usable()) setTimeout(() => explainSystem(sys), 0);
+    return holder;
+  }
+
+  function systemsTab(skill) {
+    const systems = skill.systems || [];
+    if (!systems.length) {
+      return h(
+        'div.empty',
+        h('div.empty-art', AS.icon('link', 44)),
+        h('h2', 'Este skill trabaja solo'),
+        h('p', 'Ninguna tarea programada lo encadena con otros, y ni nombra a otros skills ni otros lo nombran a él.'),
+      );
+    }
+    const selected = systems.length === 1 ? systems[0] : systems.find((s) => s.id === detail.systemId);
+    if (!selected) {
+      return h(
+        'div.sys-list',
+        h('p.sys-intro', `Este skill forma parte de ${systems.length} sistemas. Elige uno para ver cómo trabajan juntos sus skills.`),
+        h('div.sys-cards', systems.map((sys) => systemCard(sys, skill))),
+      );
+    }
+    const bar =
+      systems.length > 1
+        ? h(
+            'div.sys-bar',
+            h('button.backlink', { onclick: () => { detail.systemId = null; renderBody(); } }, AS.icon('back', 16), 'Sistemas'),
+            systems.map((sys) => h('button.chip', { class: sys === selected ? 'on' : '', onclick: () => { detail.systemId = sys.id; renderBody(); } }, AS.systemName(sys))),
+          )
+        : null;
+    return [bar, selected._error ? h('div.sys-error', selected._error) : null, systemBoard(skill, selected)];
+  }
+
   function renderBody() {
     if (!detail.skill) return;
     bodyEl.className = 'd-body ' + detail.tab;
-    bodyEl.replaceChildren(detail.tab === 'desc' ? descTab(detail.skill) : diagramTab(detail.skill));
+    const content = detail.tab === 'desc' ? descTab(detail.skill) : detail.tab === 'diagram' ? diagramTab(detail.skill) : systemsTab(detail.skill);
+    bodyEl.replaceChildren(...[].concat(content).filter(Boolean));
   }
   const renderBodySoon = AS.debounce(() => detail.tab === 'desc' && renderBody(), 120);
 
@@ -246,7 +356,8 @@
     if (!skill) return;
     const installed = installedText(skill);
     const tab = (id, label) => h('button', { class: detail.tab === id ? 'on' : '', onclick: () => { detail.tab = id; render(); } }, label);
-    tabsEl = h('div.tabs', tab('desc', 'Descripción'), tab('diagram', 'Cómo funciona el skill'));
+    const n = (skill.systems || []).length;
+    tabsEl = h('div.tabs', tab('desc', 'Descripción'), tab('diagram', 'Cómo funciona el skill'), tab('systems', ['Sistemas de skills', n ? h('span.tab-n', n) : null]));
     bodyEl = h('div.d-body');
     root.replaceChildren(
       h(
@@ -267,10 +378,12 @@
     renderBody();
   }
 
-  detail.open = (skill) => {
+  /** `opts.tab` and `opts.systemId` keep you on a system while you walk through its skills. */
+  detail.open = (skill, opts = {}) => {
     root = document.getElementById('detail');
     detail.skill = skill;
-    detail.tab = 'desc';
+    detail.tab = opts.tab || 'desc';
+    detail.systemId = opts.systemId || null;
     skill._error = '';
     AS.home.show(false);
     root.classList.remove('hidden');

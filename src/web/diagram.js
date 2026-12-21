@@ -18,6 +18,7 @@
     io: { fill: '#ffffff', stroke: '#8a8a8e', dash: '5 4' },
     humano: { fill: '#fff4cf', stroke: '#d39a00' },
     ext: { fill: '#f1f1f3', stroke: '#8a8a8e' },
+    tarea: { fill: '#2b2b2e', stroke: '#0d0d0d', color: '#ffffff' },
   };
   const TYPE_LABELS = { flowchart: 'Diagrama de flujo', graph: 'Diagrama de flujo', sequence: 'Diagrama de secuencia', state: 'Diagrama de estados', mindmap: 'Mapa mental', journey: 'Recorrido', timeline: 'Línea de tiempo' };
 
@@ -66,7 +67,7 @@
       .join('\n')
       .trim();
     if (/^\s*(flowchart|graph)\b/.test(src)) {
-      const defs = Object.entries(CLASSES).map(([name, c]) => `classDef ${name} fill:${c.fill},stroke:${c.stroke},stroke-width:1.5px,color:#1c1c1e${c.dash ? ',stroke-dasharray:' + c.dash : ''};`);
+      const defs = Object.entries(CLASSES).map(([name, c]) => `classDef ${name} fill:${c.fill},stroke:${c.stroke},stroke-width:1.5px,color:${c.color || '#1c1c1e'}${c.dash ? ',stroke-dasharray:' + c.dash : ''};`);
       src += '\n' + defs.join('\n');
     }
     return src;
@@ -81,9 +82,12 @@
   /**
    * Draws `diagrama` inside `container`. Resolves when drawn; rejects with the Mermaid
    * error when the code cannot be drawn.
+   * `opts.nodes` makes nodes clickable: {nodeId: {onclick, current, title}}; the `current`
+   * one gets a ring. `opts.subtitle` replaces the kind of diagram under the title and
+   * `opts.action` is an element shown at the top right.
    */
   AS.diagram = {
-    async mount(container, diagrama) {
+    async mount(container, diagrama, opts = {}) {
       init();
       const src = prepare(diagrama.mermaid);
       await window.mermaid.parse(src);
@@ -117,22 +121,44 @@
       );
       const legend = diagrama.leyenda && diagrama.leyenda.length ? h('div.legend', h('div.legend-title', 'Leyenda'), diagrama.leyenda.map((l) => h('div.legend-row', swatch(l.clase), h('span', l.texto)))) : null;
       const type = (diagrama.tipo || '').toLowerCase().replace(/diagram.*$/, '').trim();
-      const title = h('div.board-title', h('b', diagrama.titulo || 'Cómo funciona'), h('span', TYPE_LABELS[type] || TYPE_LABELS[(/^\s*(\w+)/.exec(src) || [])[1]] || 'Diagrama'));
-      const board = h('div.board', stage, title, legend, controls);
+      const title = h('div.board-title', h('b', diagrama.titulo || 'Cómo funciona'), h('span', opts.subtitle || TYPE_LABELS[type] || TYPE_LABELS[(/^\s*(\w+)/.exec(src) || [])[1]] || 'Diagrama'));
+      const board = h('div.board', stage, title, legend, opts.action ? h('div.board-action', opts.action) : null, controls);
       container.replaceChildren(board);
 
       // ----- notes, placed at the side of the step they explain -----
       const NOTE_W = 214, GAP = 56;
       const svgRect = svg.getBoundingClientRect();
       const scale = svgRect.width ? W / svgRect.width : 1;
-      const boxOf = (nodeId) => {
+      const nodeOf = (nodeId) => {
         if (!nodeId || nodeId === '-') return null;
         const safe = CSS.escape(nodeId);
-        const el = svg.querySelector(`g.node[data-id="${safe}"], g.node[id*="flowchart-${safe}-"], g.node[id$="-${safe}"], g[id="${safe}"]`);
+        return svg.querySelector(`g.node[data-id="${safe}"], g.node[id*="flowchart-${safe}-"], g.node[id$="-${safe}"], g[id="${safe}"]`);
+      };
+      const boxOf = (nodeId) => {
+        const el = nodeOf(nodeId);
         if (!el) return null;
         const r = el.getBoundingClientRect();
         return { x: (r.left - svgRect.left) * scale, y: (r.top - svgRect.top) * scale, w: r.width * scale, h: r.height * scale };
       };
+
+      // ----- nodes that open something (the skills of a system) -----
+      let dragged = 0;
+      for (const [nodeId, node] of Object.entries(opts.nodes || {})) {
+        const el = nodeOf(nodeId);
+        if (!el) continue;
+        if (node.current) {
+          const b = boxOf(nodeId);
+          stage.append(h('div.node-ring', { style: { left: b.x - 7 + 'px', top: b.y - 7 + 'px', width: b.w + 14 + 'px', height: b.h + 14 + 'px' } }, h('span', 'Este skill')));
+          continue;
+        }
+        el.classList.add('skill-node');
+        if (node.title) {
+          const tip = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+          tip.textContent = node.title;
+          el.prepend(tip);
+        }
+        el.addEventListener('click', () => dragged < 5 && node.onclick());
+      }
       const notes = (diagrama.notas || []).slice(0, 6).map((n, i) => ({ n: i + 1, text: n.texto, box: boxOf(n.nodo) }));
       for (const note of notes) {
         note.el = h('div.note', { style: { width: NOTE_W + 'px', transform: `rotate(${((note.n * 37) % 5) * 0.5 - 1}deg)` } }, h('span.note-n', note.n), note.text);
@@ -258,13 +284,15 @@
       );
       let drag = null;
       board.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || e.target.closest('.board-controls, .legend')) return;
-        drag = { x: e.clientX - view.x, y: e.clientY - view.y };
+        if (e.button !== 0 || e.target.closest('.board-controls, .legend, .board-action')) return;
+        drag = { x: e.clientX - view.x, y: e.clientY - view.y, x0: e.clientX, y0: e.clientY };
+        dragged = 0;
         board.classList.add('grabbing');
         stage.classList.remove('smooth');
       });
       const move = (e) => {
         if (!drag) return;
+        dragged = Math.max(dragged, Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0));
         view.x = e.clientX - drag.x;
         view.y = e.clientY - drag.y;
         view.touched = true;
@@ -277,7 +305,7 @@
       window.addEventListener('mousemove', move);
       window.addEventListener('mouseup', up);
       board.addEventListener('dblclick', (e) => {
-        if (e.target.closest('.board-controls, .legend')) return;
+        if (e.target.closest('.board-controls, .legend, .board-action, .skill-node')) return;
         const r = board.getBoundingClientRect();
         stage.classList.add('smooth');
         zoomAt(view.k * 1.5, e.clientX - r.left, e.clientY - r.top);
