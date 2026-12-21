@@ -16,7 +16,8 @@
   --danger: #d93025;
   --radius: 14px;
   --shadow: 0 10px 38px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06);
-  --pad: 44px;
+  --pad: 40px;
+  --side-w: 264px;
   font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
   color: var(--text);
   -webkit-font-smoothing: antialiased;
@@ -33,7 +34,32 @@ code { font: 12.5px/1.4 ui-monospace, 'SF Mono', Menlo, monospace; }
 .hidden { display: none !important; }
 .spacer { flex: 1; }
 .ic { display: inline-flex; flex: none; }
-.view { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+.view { position: fixed; inset: 0 0 0 var(--side-w); display: flex; flex-direction: column; background: var(--bg); }
+
+/* ---------- sidebar ---------- */
+
+.side { position: fixed; left: 0; top: 0; bottom: 0; width: var(--side-w); background: var(--side); display: flex; flex-direction: column; border-right: 1px solid #f0f0f0; }
+.side-top { height: 50px; flex: none; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 2px 18px 14px; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; }
+.side-scroll { flex: 1; overflow-y: auto; padding: 0 8px 12px; }
+.side-foot { padding: 8px; border-top: 1px solid #efefef; }
+.side-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border-radius: 10px; color: #1c1c1e; }
+.side-item > .ic { color: #5f5f66; }
+.side-item:hover { background: #efefef; }
+.side-item.active { background: var(--active); font-weight: 500; }
+.side-item.active > .ic { color: #111; }
+.side-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-count { color: var(--faint); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.side-head { padding: 20px 10px 6px; color: #8a8a8e; font-size: 13px; }
+.side-dot { width: 9px; height: 9px; margin: 0 4.5px; border-radius: 50%; background: #c9c9ce; flex: none; }
+.side-dot.good { background: #25a565; }
+.side-dot.bad { background: #e0a100; }
+.top-note { margin: 8px 0 0; color: var(--muted); max-width: 760px; line-height: 1.45; }
+.sys-top { padding-bottom: 4px; }
+@media (max-width: 860px) {
+  :root { --side-w: 0px; --pad: 28px; }
+  .side { display: none; }
+}
 
 /* ---------- buttons, fields ---------- */
 

@@ -4,7 +4,7 @@
   const h = AS.h;
 
   const home = (AS.home = { query: '', answer: null, built: false });
-  let root, input, countEl, statusEl, chipsEl, contentEl, scrollEl, segEl, clearBtn, askBtn;
+  let root, input, countEl, titleEl, statusEl, chipsEl, contentEl, scrollEl, segEl, clearBtn, askBtn;
 
   // ---------- one skill row ----------
 
@@ -34,7 +34,7 @@
     root = document.getElementById('home');
     input = h('input.search-input', {
       type: 'text',
-      placeholder: 'Pregunta por tus skills: «¿qué uso para los vídeos de YouTube?»',
+      placeholder: 'Busca o pregunta: «¿qué uso para YouTube?»',
       spellcheck: false,
       oninput: () => {
         home.query = input.value;
@@ -50,6 +50,8 @@
     clearBtn = h('button.search-x.hidden', { title: 'Borrar', onclick: clearSearch }, AS.icon('close', 15));
     askBtn = h('button.ask-btn.hidden', { title: 'Preguntar a Claude (Intro)', onclick: () => input.value.trim() && ask(input.value.trim()) }, AS.icon('spark', 15), 'Preguntar');
     segEl = h('div.seg');
+    // The app's name, the mirror, the settings and the rest live in the sidebar (side.js).
+    titleEl = h('h1');
     countEl = h('span.count');
     statusEl = h('span.status');
     chipsEl = h('div.chips');
@@ -61,13 +63,10 @@
         'div.top',
         h(
           'div.top-row',
-          h('h1', 'Archivador Skills'),
+          titleEl,
           countEl,
           h('span.spacer'),
           statusEl,
-          h('button.btn.small.outline', { title: 'Lo instalado en cada plataforma frente a lo guardado en tu repositorio', onclick: () => AS.mirror.open() }, AS.icon('link', 15), 'Espejo'),
-          h('button.iconbtn', { title: 'Volver a leer las carpetas (⌘R)', onclick: () => AS.app.rescan(true) }, AS.icon('refresh')),
-          h('button.iconbtn', { title: 'Ajustes (⌘,)', onclick: () => AS.settings.open() }, AS.icon('gear')),
         ),
         h('div.ask-row', h('label.search', AS.icon('search', 18), input, clearBtn, askBtn), segEl),
       ),
@@ -135,6 +134,8 @@
   }
 
   function renderCount() {
+    const f = AS.state.filter;
+    titleEl.textContent = f === 'all' ? 'Todos los skills' : f === 'grokbot' ? 'Habilidades de Grokbot' : 'Skills de ' + AS.APPS[f].label;
     const n = AS.visibleSkills().length;
     const cats = AS.data.categories.filter((c) => c.id !== AS.UNFILED).length;
     countEl.textContent = AS.data.scanned && AS.hasFolders() ? `${AS.plural(n, 'skill', 'skills')} · ${AS.plural(cats, 'categoría', 'categorías')}` : '';
@@ -369,6 +370,12 @@
     renderCount();
     renderStatus();
     renderList();
+    if (AS.side) AS.side.render();
+  };
+  /** From the sidebar: back to the plain list, at one category. */
+  home.goCategory = (id) => {
+    if (home.query || home.answer) clearSearch();
+    requestAnimationFrame(() => jump(id));
   };
   home.refreshStatus = () => home.built && (renderStatus(), 0);
   home.show = (on) => root && root.classList.toggle('hidden', !on);
