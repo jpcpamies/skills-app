@@ -93,11 +93,11 @@ Archivador Skills no es un visor de carpetas: Claude lee cada skill y escribe lo
 - **Siempre al día, sin cerrarse.** La app vuelve a mirar tus carpetas cada cinco minutos y cuando vuelves a ella: un skill nuevo o cambiado aparece solo y Claude lo prepara. Lo ya escrito queda guardado; si cierras la app a medias, al abrirla sigue por donde iba.
 - **Ficha de cada skill**, con tres pestañas:
   - **Descripción**: un README escrito por Claude (qué hace, cuándo usarlo, qué necesita, qué entrega).
-  - **Cómo funciona el skill**: el skill contado en 3 a 5 fases, cada una en una tarjeta de plastilina con su dibujo, su nombre y una frase llana. Sin ramas ni tecnicismos: pensado para entenderlo de un vistazo. Se puede mover y ampliar.
+  - **Cómo funciona el skill**: el skill contado en 3 a 5 fases, cada una en una tarjeta ilustrada con su dibujo, su nombre y una frase llana. Sin ramas ni tecnicismos: pensado para entenderlo de un vistazo. Se puede mover y ampliar.
   - **Sistemas de skills**: el sistema del que forma parte, contado igual: una tarjeta por skill, en el orden en que trabajan, con lo que aporta cada uno. Cada tarjeta se puede pulsar para abrir su ficha y seguir el recorrido. Si pertenece a varios sistemas, primero ves una tarjeta por sistema.
 
 <p align="center">
-  <img src="docs/capturas/diagrama.png" width="880" alt="Cómo funciona el skill: cuatro fases en tarjetas de plastilina">
+  <img src="docs/capturas/diagrama.png" width="880" alt="Cómo funciona el skill: cuatro fases en tarjetas ilustradas">
 </p>
 
 - **Sistemas de skills.** Un skill hace una sola cosa; un sistema son varios trabajando juntos. La app los detecta (una tarea programada y los skills que encadena, o skills que se nombran entre sí) y Claude les pone nombre y explica cómo se reparten el trabajo.
@@ -175,9 +175,9 @@ python3 scripts/dev.py --fake # la interfaz en el navegador, con un Claude simul
 ```
 
 - `src/main.swift`: la app nativa (ventana, menús, lectura de carpetas, llamada a `claude`).
-- `src/web/`: la interfaz (HTML, CSS y JavaScript sin dependencias, más Mermaid para los diagramas).
+- `src/web/`: la interfaz (HTML, CSS y JavaScript sin dependencias); `drawings.js` guarda las ilustraciones de las tarjetas.
 - `scripts/sparkle.sh`: trae Sparkle a `vendor/` la primera vez (versión y huella fijadas); `scripts/appcast.py` escribe el aviso de versión nueva que leen las apps instaladas.
 - `scripts/fake-claude`: sustituto de `claude` para probar sin cuenta (`ARCHIVADOR_CLAUDE_BIN=scripts/fake-claude`).
 - `ARCHIVADOR_HOME=<carpeta>`: hace que la app lea lo instalado de esa carpeta en vez de tu carpeta de usuario, para demos y capturas con una biblioteca de ejemplo.
 
-Archivador Skills no es un producto de Anthropic ni está avalado por ella. Los diagramas se dibujan con [Mermaid](https://mermaid.js.org) y las actualizaciones las hace [Sparkle](https://sparkle-project.org) (ambos con licencia MIT).
+Archivador Skills no es un producto de Anthropic ni está avalado por ella. Las actualizaciones las hace [Sparkle](https://sparkle-project.org) (licencia MIT).

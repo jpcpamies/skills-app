@@ -8,7 +8,7 @@
 - Portada con buscador, filtro por aplicación (Claude, ChatGPT, Grokbot) y categorías en una barra fija.
 - Resumen de cada skill escrito por Claude (Sonnet 5.5), con la sesión de Claude Code del usuario.
 - Preguntas por uso: respuesta de Claude y skills agrupados por aplicación y superficie.
-- Ficha del skill con dos pestañas: «Descripción» (README) y «Cómo funciona el skill» (de 3 a 5 fases en tarjetas de plastilina, con un dibujo, un nombre y una frase llana cada una; se puede mover y ampliar).
+- Ficha del skill con dos pestañas: «Descripción» (README) y «Cómo funciona el skill» (de 3 a 5 fases en tarjetas ilustradas, con un dibujo, un nombre y una frase llana cada una; se puede mover y ampliar).
 - Etiquetas de Claude Code y Claude Cowork, y aviso «Programada» con la tarea que usa el skill.
 - Aviso de skills instalados que no están en la carpeta del usuario, con «Guardar en mi carpeta».
 - Espejo: lo instalado en Claude Code, Claude Cowork y Codex frente a lo guardado en el repositorio del usuario.
