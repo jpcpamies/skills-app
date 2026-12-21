@@ -2,7 +2,7 @@
 // Style (same family as Cafeína): white tile; main shape filled with a vertical
 // lilac → periwinkle → strong blue gradient, no shadow behind it; details in translucent white "glass".
 // Archivador Skills: the shape is a 2×2 building brick seen from one corner, so its top and
-// two sides show; the glass details are the tops of its four studs. No lettering.
+// two sides show; the glass details are the edges where its faces meet. No lettering.
 import AppKit
 
 func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
@@ -69,14 +69,14 @@ func drawIcon(_ c: CGContext) {
     }
     fill([CGPoint(x: 152, y: 661), front, CGPoint(x: 872, y: 661), CGPoint(x: 872, y: 1000), CGPoint(x: 152, y: 1000)], rgb(0xFFFFFF, 0.2))
     fill([front, CGPoint(x: 872, y: 661), CGPoint(x: 872, y: 100), CGPoint(x: 512, y: 100)], rgb(0x1B14C9, 0.3))
-    for p in studs { c.addPath(studSide(p)); c.setFillColor(rgb(0x3D34E8, 0.34)); c.fillPath() }
-    // The edges where the faces meet, as a thin line of light.
-    c.setStrokeColor(rgb(0xFFFFFF, 0.42)); c.setLineWidth(6); c.setLineCap(.round); c.setLineJoin(.round)
-    c.beginPath(); c.addLines(between: [left, front, right]); c.strokePath()
-    c.beginPath(); c.addLines(between: [front, CGPoint(x: front.x, y: front.y - drop)]); c.strokePath()
+    // The studs keep the colour of the brick: a shaded side and a lighter top.
+    for p in studs {
+        c.addPath(studSide(p)); c.setFillColor(rgb(0x3D34E8, 0.36)); c.fillPath()
+        c.addPath(studTop(p)); c.setFillColor(rgb(0xE9E1FF, 0.5)); c.fillPath()
+    }
     c.restoreGState()
 
-    // 3. Details in frosted "glass": the top of each stud.
+    // 3. Details in frosted "glass": the edges where the three faces meet.
     func glass(_ path: CGPath, top: CGFloat = 0.92, bottom: CGFloat = 0.78, halo: CGFloat = 0.5) {
         let r = path.boundingBoxOfPath
         c.saveGState()
@@ -89,8 +89,11 @@ func drawIcon(_ c: CGContext) {
         c.restoreGState()
         c.addPath(path); c.setStrokeColor(rgb(0xFFFFFF, 0.6)); c.setLineWidth(2); c.strokePath()
     }
+    let edges = CGMutablePath()
+    edges.addLines(between: [left, front, right])
+    edges.move(to: front); edges.addLine(to: CGPoint(x: front.x, y: front.y - drop))
     c.saveGState(); c.addPath(bodyPath); c.clip(using: .winding)
-    for p in studs { glass(studTop(p)) }
+    glass(edges.copy(strokingWithWidth: 20, lineCap: .round, lineJoin: .round, miterLimit: 1).normalized(using: .winding))
     c.restoreGState()
 }
 
