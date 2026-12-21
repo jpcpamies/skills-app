@@ -13,6 +13,10 @@ cp src/Info.plist "$APP/Contents/"
 
 # The whole interface is a local web app shown in a WKWebView.
 cp -R src/web "$APP/Contents/Resources/web"
+# What this build is made of: an app that is open reads it to bring itself up to date without closing.
+WEB_SUM=$(find src/web -type f ! -name .DS_Store | LC_ALL=C sort | xargs shasum | shasum | cut -c1-16)
+BIN_SUM=$(shasum src/main.swift src/Info.plist | shasum | cut -c1-16)
+printf '{"web":"%s","bin":"%s"}\n' "$WEB_SUM" "$BIN_SUM" > "$APP/Contents/Resources/build.json"
 find "$APP" -name .DS_Store -delete
 
 # Icon (provisional; Jordi's icon style: white tile, lilac→blue shape, glass details; see icon.swift)

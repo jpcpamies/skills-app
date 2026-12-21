@@ -362,6 +362,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     private var webView: WKWebView!
     private var runs: [String: ClaudeRun] = [:]
     private var login: ClaudeLogin?
+    /// What the build on disk is made of, as last seen. A newer one is taken in without closing the app.
+    private var build: [String: String] = [:]
+    private var buildSeen = ""
 
     func applicationDidFinishLaunching(_ n: Notification) {
         buildMenu()
@@ -393,6 +396,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         webView.loadFileURL(webDir.appendingPathComponent("index.html"), allowingReadAccessTo: webDir)
         if let out = argument("--snapshot") { scheduleSnapshot(to: out) }
+        else {
+            build = readBuild() ?? [:]
+            Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.checkBuild() }
+        }
+    }
+
+    private func readBuild() -> [String: String]? {
+        guard let dir = Bundle.main.resourcePath, let data = fm.contents(atPath: dir + "/build.json") else { return nil }
+        return try? JSONSerialization.jsonObject(with: data) as? [String: String]
+    }
+
+    /// A new version was installed over this one. The app never closes itself: if only the
+    /// interface changed it is loaded again in place; if the program changed, the interface
+    /// offers to restart and the user decides when.
+    private func checkBuild() {
+        guard let now = readBuild(), !build.isEmpty, now != build else { buildSeen = ""; return }
+        // Seen twice in a row: the copy of the new version has finished.
+        let mark = (now["web"] ?? "") + (now["bin"] ?? "")
+        guard buildSeen == mark else { buildSeen = mark; return }
+        let program = now["bin"] != build["bin"]
+        build = now
+        buildSeen = ""
+        NSLog("new build on disk: %@", program ? "program changed, offering a restart" : "interface changed, loading it again")
+        send(["type": "update", "program": program])
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -575,6 +602,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             run.start(prompt: prompt, system: body["system"] as? String ?? "", model: body["model"] as? String ?? "claude-sonnet-5-5",
                       onText: { [weak self] text in self?.send(["type": "claude-text", "id": id, "text": text]) },
                       done: { [weak self] reply in self?.runs[id] = nil; replyHandler(reply, nil) })
+
+        case "claude.cancel.all":
+            runs.values.forEach { $0.cancel() }
+            replyHandler(true, nil)
+
+        case "app.reload":
+            NSLog("interface loaded again")
+            webView.reload()
+            replyHandler(true, nil)
+
+        case "app.restart":
+            // Asked for by the user, from the «new version» notice.
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: "/bin/sh")
+            task.arguments = ["-c", "sleep 0.6; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+            try? task.run()
+            replyHandler(true, nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { NSApp.terminate(nil) }
 
         case "claude.cancel":
             if let id = body["id"] as? String { runs[id]?.cancel() }

@@ -126,6 +126,10 @@
 
   function renderStatus() {
     const w = AS.ai.working;
+    if (AS.app.restartNeeded) {
+      statusEl.replaceChildren(h('button.pill.busy', { title: 'Hay una versión nueva instalada. La app sigue funcionando; reiníciala cuando te venga bien.', onclick: () => AS.native.call('app.restart') }, AS.icon('refresh', 14), 'Versión nueva · Reiniciar'));
+      return;
+    }
     if (w.summaries) {
       statusEl.replaceChildren(h('span.pill.busy', AS.icon('spark', 14), `Claude resume tus skills · ${w.summaries.done}/${w.summaries.total}`));
     } else if (w.prepare) {

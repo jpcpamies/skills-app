@@ -168,7 +168,7 @@ def handle(cmd, a):
         return claude_run(a["prompt"], a.get("system", ""), a.get("model", "claude-sonnet-5-5"))
     if cmd == "app.info":
         return {"version": "dev", "statePath": str(STATE), "cachePath": str(DATA / "fichas"), "home": HOME}
-    if cmd in ("file.reveal", "url.open", "app.open", "clipboard.write", "claude.cancel", "claude.login.cancel"):
+    if cmd in ("file.reveal", "url.open", "app.open", "clipboard.write", "claude.cancel", "claude.login.cancel", "claude.cancel.all", "app.reload", "app.restart"):
         print("[dev]", cmd, a)
         return True
     raise ValueError("unknown command: " + cmd)

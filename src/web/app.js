@@ -60,8 +60,9 @@
           if (it && kind === 'skill' && !AS.hasCard(it)) await ai.makeCard(it);
           if (it && kind === 'system' && !AS.hasSystemCard(it)) await ai.makeSystem(it);
         } catch (e) {
-          gaveUp.add(key);
+          // No account or no quota left: stop here and leave the rest for the next look.
           if (['login', 'no-cli', 'limit', 'model'].includes(e.code)) work.stopped = true;
+          else gaveUp.add(key);
         }
         work.done++;
         ai.changed();
@@ -182,13 +183,82 @@
       }
     });
 
+    // A new version installed while the app is open: the app takes it in without closing.
+    AS.native.on('update', (m) => {
+      if (m.program) {
+        app.restartNeeded = true;
+        AS.home.refreshStatus();
+        return;
+      }
+      const d = AS.detail;
+      try {
+        sessionStorage.setItem('as-resume', JSON.stringify({ view: AS.systems.shown ? 'systems' : AS.mirror.shown ? 'mirror' : '', filter: AS.mirror.filter, skill: d.skill && d.skill.id, tab: d.tab, systemId: d.systemId }));
+      } catch (e) {
+        /* it just opens on the front page */
+      }
+      AS.native.call('claude.cancel.all').catch(() => {}).then(() => AS.native.call('app.reload'));
+    });
+
     AS.ai.check().then(() => AS.home.render());
     if (AS.hasFolders()) await app.rescan(false);
     else {
       AS.data.scanned = true;
       AS.home.render();
     }
+    resume();
+
+    // The folders are looked at again by the app itself: every few minutes, and when you come back to it.
+    setInterval(() => app.check(), 5 * 60 * 1000);
+    AS.native.on('app-active', () => Date.now() - lastCheck > 60 * 1000 && app.check());
   }
+
+  /** Back where you were, after the interface was loaded again. */
+  function resume() {
+    let at = null;
+    try {
+      at = JSON.parse(sessionStorage.getItem('as-resume') || 'null');
+      sessionStorage.removeItem('as-resume');
+    } catch (e) {
+      /* nothing to go back to */
+    }
+    if (!at) return;
+    if (at.view === 'systems') AS.systems.open();
+    if (at.view === 'mirror') AS.mirror.open(at.filter);
+    const skill = at.skill && AS.data.skills.find((s) => s.id === at.skill);
+    if (skill) AS.detail.open(skill, { tab: at.tab, systemId: at.systemId });
+  }
+
+  const signature = () =>
+    AS.data.skills.map((s) => `${s.key}:${s.hash}:${s.unfiled ? 1 : 0}:${JSON.stringify(s.installed || {})}`).join('|') + '#' + AS.data.systems.map((y) => `${y.key}:${y.hash}`).join('|');
+  let lastCheck = Date.now();
+
+  /**
+   * Looks at the folders again without being asked. Nothing moves on screen unless a skill,
+   * a task or an installed copy has changed; then the lists follow and Claude writes what is new.
+   */
+  app.check = async () => {
+    if (app.checking || AS.data.scanning || !AS.data.scanned || !AS.hasFolders()) return;
+    app.checking = true;
+    lastCheck = Date.now();
+    const before = signature();
+    const kept = Object.assign({}, AS.data);
+    try {
+      await AS.scan();
+      if (signature() === before) Object.assign(AS.data, kept); // the same: keep what is on screen as it is
+      else {
+        Object.assign(AS.data, kept);
+        await app.rescan(false);
+      }
+    } catch (e) {
+      Object.assign(AS.data, kept);
+    } finally {
+      app.checking = false;
+    }
+    // Whatever was left unwritten (a limit reached, a failure) gets another try: one tiny
+    // request tells whether Claude answers again.
+    if (['limit', 'failed'].includes(AS.ai.status)) await AS.ai.test();
+    app.summarize();
+  };
 
   start();
 })();
