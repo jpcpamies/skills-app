@@ -1,18 +1,12 @@
 # Registro de cambios
 
-## Sin publicar — 2026-12-21
-
-- Diagramas nuevos: «Cómo funciona el skill» ya no es un circuito de pasos, sino de 3 a 5 fases en tarjetas de plastilina, con un dibujo, un nombre y una frase llana cada una. Sin ramas, notas ni leyenda.
-- Sistemas de skills con el mismo dibujo: una tarjeta por skill, en el orden en que trabajan; más de cuatro tarjetas van en dos filas.
-- Los diagramas hechos con el formato anterior se vuelven a dibujar solos, en segundo plano, sin reescribir la descripción.
-
 ## 0.1.0 — 2026-12-21
 
 - Primera versión: app nativa para Mac.
 - Portada con buscador, filtro por aplicación (Claude, ChatGPT, Grokbot) y categorías en una barra fija.
 - Resumen de cada skill escrito por Claude (Sonnet 5.5), con la sesión de Claude Code del usuario.
 - Preguntas por uso: respuesta de Claude y skills agrupados por aplicación y superficie.
-- Ficha del skill con dos pestañas: «Descripción» (README) y «Cómo funciona el skill» (diagrama Mermaid sobre pizarra, con notas, leyenda y zoom).
+- Ficha del skill con dos pestañas: «Descripción» (README) y «Cómo funciona el skill» (de 3 a 5 fases en tarjetas de plastilina, con un dibujo, un nombre y una frase llana cada una; se puede mover y ampliar).
 - Etiquetas de Claude Code y Claude Cowork, y aviso «Programada» con la tarea que usa el skill.
 - Aviso de skills instalados que no están en la carpeta del usuario, con «Guardar en mi carpeta».
 - Espejo: lo instalado en Claude Code, Claude Cowork y Codex frente a lo guardado en el repositorio del usuario.
@@ -20,7 +14,7 @@
 - Repositorio organizado por plataforma, superficie y categoría; la organización solo por categoría se sigue leyendo.
 - Permiso de escritura: la app lo pide una vez antes de crear carpetas y se puede retirar en Ajustes.
 - Carpeta de habilidades de Grokbot: admite documentos sueltos.
-- Sistemas de skills: la app detecta los skills que trabajan juntos; tercera pestaña en la ficha con el diagrama del sistema y skills que abren su ficha al pulsarlos.
+- Sistemas de skills: la app detecta los skills que trabajan juntos; tercera pestaña en la ficha con el sistema contado igual, una tarjeta por skill en el orden en que trabajan (más de cuatro van en dos filas); cada tarjeta abre su ficha.
 - Barra lateral como la de TeleProm, plegable: Skills, Sistemas de skills y Espejo; categorías desplegables y un botón «Ajustes» con la cuenta de Claude y las carpetas.
 - Fichas por adelantado: Claude prepara en segundo plano la ficha de cada skill y el dibujo de cada sistema, para que se abran al instante.
 - La app revisa sola las carpetas cada cinco minutos y al volver a ella; lo que Claude deja a medias se reanuda al abrirla.
