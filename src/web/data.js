@@ -5,6 +5,9 @@
 // - what each app has installed (to mark a skill as installed, and to find the ones
 //   that are installed but not filed in the user's folders);
 // - scheduled tasks, to mark the skills a routine runs.
+//
+// Skills seldom work alone: a routine chains several, and a skill hands work to others.
+// Those groups are the «systems» (see buildSystems).
 (function () {
   const AS = window.AS;
 
@@ -22,9 +25,12 @@
   };
   const SCHEDULED = ['~/.claude/scheduled-tasks', '~/Documents/Claude/Scheduled'];
   const UNFILED = 'Sin archivar';
+  // Folder names of the platform/surface/category layout of the user's repository.
+  const PLATFORM_DIRS = { claude: /^claude$/i, chatgpt: /^(chatgpt|codex|openai)$/i, grokbot: /^grok(bot)?$/i };
+  const SURFACE_DIRS = { 'claude-code': 'code', code: 'code', 'claude-cowork': 'cowork', cowork: 'cowork', compartidos: 'ambos', codex: 'codex', 'chatgpt-work': 'work' };
   const GENERAL = 'General';
 
-  AS.data = { skills: [], categories: [], tasks: [], missing: [], scanning: false, scanned: false };
+  AS.data = { skills: [], categories: [], tasks: [], systems: [], missing: [], scanning: false, scanned: false };
   AS.cache = {};
 
   const base = (p) => p.slice(p.lastIndexOf('/') + 1);
@@ -144,7 +150,7 @@
 
   function makeSkill(fields) {
     const s = Object.assign(
-      { apps: [fields.app], kind: 'skill', unfiled: false, installed: { code: false, cowork: false, chatgpt: false }, tasks: [], files: [], desc: '', content: '', docTitle: '' },
+      { apps: [fields.app], kind: 'skill', unfiled: false, installed: { code: false, cowork: false, chatgpt: false }, tasks: [], systems: [], files: [], desc: '', content: '', docTitle: '' },
       fields,
     );
     s.id = s.app + ':' + s.main;
@@ -173,16 +179,25 @@
     for (const d of dirs) {
       const segs = d ? d.split('/') : [];
       let skillApp = app;
-      // Inside the Claude folder, a top folder named after another assistant holds that assistant's skills.
+      let repoSurface = '';
+      let byPlatform = false;
+      // The repository may be laid out as platform/surface/category/skill: a top folder named
+      // after an assistant holds that assistant's skills, and the next one may name the surface.
       if (app === 'claude' && segs.length > 1) {
-        if (/^(chatgpt|codex|openai)$/i.test(segs[0])) skillApp = 'chatgpt';
-        else if (/^grok(bot)?$/i.test(segs[0])) skillApp = 'grokbot';
-        if (skillApp !== app) segs.shift();
+        const platform = Object.keys(PLATFORM_DIRS).find((k) => PLATFORM_DIRS[k].test(segs[0]));
+        if (platform) {
+          skillApp = platform;
+          byPlatform = platform === 'claude' || segs.length > 2;
+          segs.shift();
+        }
       }
+      if (segs.length > 1 && SURFACE_DIRS[segs[0].toLowerCase()]) repoSurface = SURFACE_DIRS[segs.shift().toLowerCase()];
       const prefix = d ? d + '/' : '';
       const mainEntry = entries.find((e) => !e.dir && e.rel.toLowerCase() === (prefix + 'skill.md').toLowerCase());
       found.push({
         app: skillApp,
+        repoSurface,
+        byPlatform,
         name: d ? base(d) : base(root),
         category: segs.length > 1 ? segs[0] : GENERAL,
         dir: join(root, d),
@@ -304,6 +319,151 @@
     }
   }
 
+  // ---------- systems: the skills that work together ----------
+
+  /** Which other skills each skill names as part of its work: Map(skill → Set(skill)). */
+  function linkSkills(skills) {
+    const byName = new Map();
+    for (const s of skills) byName.set(s.name, (byName.get(s.name) || []).concat(s));
+    const links = new Map(skills.map((s) => [s, new Set()]));
+    for (const a of skills) {
+      const lower = a.content.toLowerCase();
+      for (const [name, group] of byName) {
+        if (name === a.name || !lower.includes(name.toLowerCase()) || !uses(a.content, name)) continue;
+        // The same skill kept for two assistants: the one of this skill's own assistant.
+        links.get(a).add(group.find((b) => b.app === a.app) || group[0]);
+      }
+    }
+    return links;
+  }
+
+  /** Text safe inside a Mermaid label. */
+  const label = (text) => String(text).replace(/["()\[\]{};<>|]/g, ' ').replace(/\s+/g, ' ').trim();
+
+  /**
+   * The drawing the app can make by itself, before Claude explains the system: the routine
+   * (if any), its skills and who hands work to whom. Skill nodes are K1, K2… in the order
+   * of `members`; Claude keeps those ids, which is what makes each node open its skill.
+   */
+  function baseDiagram(system) {
+    const { task, members, edges } = system;
+    const lines = ['flowchart LR'];
+    if (task) lines.push(`  T["Tarea programada<br/>${label(task.name)}"]:::tarea`);
+    const direct = new Set(system.direct);
+    members.forEach((m, i) => lines.push(`  K${i + 1}["${label(AS.titleOf(m))}"]:::${!task || direct.has(m) ? 'f1' : 'f2'}`));
+    if (task) for (const m of system.direct) lines.push(`  T --> K${members.indexOf(m) + 1}`);
+    for (const [a, b] of edges.slice(0, 40)) lines.push(`  K${members.indexOf(a) + 1} --> K${members.indexOf(b) + 1}`);
+    return {
+      tipo: 'flowchart',
+      titulo: system.fallbackName,
+      mermaid: lines.join('\n'),
+      leyenda: task
+        ? [{ clase: 'tarea', texto: 'Tarea programada que lo pone en marcha' }, { clase: 'f1', texto: 'Skills que lanza la tarea' }, { clase: 'f2', texto: 'Skills que encadenan los anteriores' }, { clase: '-', texto: 'La flecha va del que llama al que es llamado' }]
+        : [{ clase: 'f1', texto: 'Skills del sistema' }, { clase: '-', texto: 'La flecha va del skill que nombra al nombrado' }],
+      notas: [],
+      borrador: true,
+    };
+  }
+
+  function makeSystem(id, fields) {
+    const sys = Object.assign({ id, key: 'y' + AS.hash(id), task: null, direct: [] }, fields);
+    const inside = new Set(sys.members);
+    sys.edges = [];
+    for (const a of sys.members) for (const b of sys.links.get(a)) if (inside.has(b)) sys.edges.push([a, b]);
+    delete sys.links;
+    sys.hash = AS.hash((sys.task ? sys.task.text : '') + '|' + sys.members.map((m) => m.name + ':' + m.hash).join('|'));
+    sys.card = AS.cache[sys.key] || null;
+    sys.base = baseDiagram(sys);
+    return sys;
+  }
+
+  /**
+   * Systems come from two places:
+   * - a scheduled task and the skills it runs (two or more);
+   * - skills outside any routine that name each other (each connected group).
+   */
+  function buildSystems(skills, tasks) {
+    const collator = new Intl.Collator('es', { sensitivity: 'base' });
+    const links = linkSkills(skills);
+    const systems = [];
+    const seen = new Set();
+    for (const task of tasks) {
+      const members = skills.filter((s) => s.tasks.some((t) => t.task === task));
+      const sign = members.map((m) => m.id).sort().join('|');
+      if (members.length < 2 || seen.has(sign)) continue;
+      seen.add(sign);
+      const direct = members.filter((s) => s.tasks.some((t) => t.task === task && !t.via));
+      // Launched first, chained after; the drawing reads left to right in that order.
+      members.sort((a, b) => direct.includes(b) - direct.includes(a) || collator.compare(a.name, b.name));
+      systems.push(makeSystem('task:' + task.id, { kind: 'task', task, members, direct, links, fallbackName: AS.humanize(task.name) }));
+    }
+
+    // Outside the routines. Skills that name each other both ways are the core of a system;
+    // every other skill joins the core most of its links go to. Plain connected groups do
+    // not work here: a few skills (a tone guide, a maintenance helper) are named by half
+    // the library and would tie everything into one blob.
+    const around = new Map(skills.map((s) => [s, new Set()]));
+    const mutual = new Map(skills.map((s) => [s, new Set()]));
+    for (const a of skills) {
+      for (const b of links.get(a)) {
+        around.get(a).add(b);
+        around.get(b).add(a);
+        if (links.get(b).has(a)) mutual.get(a).add(b);
+      }
+    }
+    const home = new Map();
+    const groups = [];
+    const spread = (start, net, allowed) => {
+      const group = [];
+      const queue = [start];
+      home.set(start, group);
+      while (queue.length) {
+        const s = queue.shift();
+        group.push(s);
+        for (const n of net.get(s)) if (!home.has(n) && allowed(n)) home.set(n, group), queue.push(n);
+      }
+      return group;
+    };
+    for (const s of skills) if (!home.has(s) && mutual.get(s).size) groups.push(spread(s, mutual, () => true));
+    const loose = skills.filter((s) => !home.has(s) && around.get(s).size).sort((a, b) => around.get(b).size - around.get(a).size);
+    for (const s of loose) {
+      const tally = new Map();
+      for (const n of around.get(s)) if (home.has(n)) tally.set(home.get(n), (tally.get(home.get(n)) || 0) + 1);
+      const best = [...tally].sort((a, b) => b[1] - a[1])[0];
+      if (best && (best[1] >= 2 || around.get(s).size === 1)) best[0].push(s), home.set(s, best[0]);
+    }
+    // What is left and still tied to something forms its own small groups.
+    for (const s of loose) if (!home.has(s) && [...around.get(s)].some((n) => !home.has(n))) groups.push(spread(s, around, (n) => !home.has(n)));
+
+    for (const group of groups) {
+      if (group.length < 2 || systems.some((sys) => group.every((m) => sys.members.includes(m)))) continue;
+      const inside = (m) => [...around.get(m)].filter((n) => group.includes(n)).length;
+      // The one the others hang from goes first and lends its name.
+      group.sort((a, b) => inside(b) - inside(a) || collator.compare(a.name, b.name));
+      const id = 'group:' + group.map((m) => m.id).sort().join('|');
+      systems.push(makeSystem(id, { kind: 'group', members: group, links, fallbackName: `${AS.titleOf(group[0])} y ${group.length - 1} más` }));
+    }
+
+    for (const s of skills) s.systems = systems.filter((sys) => sys.members.includes(s));
+    return systems;
+  }
+
+  AS.systemName = (sys) => (sys.card && sys.card.hash === sys.hash && sys.card.nombre) || sys.fallbackName;
+  AS.systemSummary = (sys) =>
+    (sys.card && sys.card.hash === sys.hash && sys.card.resumen) ||
+    (sys.task ? `La tarea programada «${sys.task.name}» pone en marcha ${AS.plural(sys.members.length, 'skill', 'skills')}.` : `${AS.plural(sys.members.length, 'skill', 'skills')} que se nombran entre sí.`);
+  AS.hasSystemCard = (sys) => !!(sys.card && sys.card.hash === sys.hash && sys.card.diagrama && sys.card.diagrama.mermaid);
+  AS.systemPut = async (sys, patch) => {
+    const card = Object.assign({}, patch, { hash: sys.hash, id: sys.id, at: new Date().toISOString() });
+    sys.card = card;
+    AS.cache[sys.key] = card;
+    try {
+      await AS.native.call('cache.save', { key: sys.key, json: JSON.stringify(card) });
+    } catch (e) {
+      console.warn('cache', e);
+    }
+  };
+
   /** Reads everything again. Views call this and then render from AS.data. */
   AS.scan = async () => {
     if (AS.data.scanning) return;
@@ -362,6 +522,7 @@
       unique.sort((a, b) => collator.compare(AS.titleOf(a), AS.titleOf(b)));
       AS.data.skills = unique;
       AS.data.tasks = tasks;
+      AS.data.systems = buildSystems(unique, tasks);
       AS.data.missing = missing;
       AS.data.scanned = true;
       AS.rebuildCategories();
@@ -389,5 +550,82 @@
   };
 
   AS.UNFILED = UNFILED;
+
+  // ---------- the repository: where the user keeps everything ----------
+
+  /** The user's own skills folder: the first one added for Claude. */
+  AS.repoRoot = () => AS.state.folders.claude[0] || '';
+
+  /**
+   * How new records are filed: 'plataforma' (platform/surface/category/skill) or 'categoria'
+   * (category/skill, the older shape). Chosen in Settings; otherwise whatever the folder already uses,
+   * and by platform when it is still empty.
+   */
+  AS.repoLayout = () => {
+    if (AS.state.layout === 'plataforma' || AS.state.layout === 'categoria') return AS.state.layout;
+    const filed = AS.data.skills.filter((s) => !s.unfiled && s.dir.startsWith(AS.repoRoot() + '/'));
+    return !filed.length || filed.some((s) => s.byPlatform) ? 'plataforma' : 'categoria';
+  };
+
+  /** Surface folder of an installed skill, from where it is installed. */
+  AS.surfaceDir = (skill) => {
+    if (skill.app === 'chatgpt') return 'codex';
+    if (skill.app !== 'claude') return '';
+    const i = skill.installed;
+    return i.code && i.cowork ? 'compartidos' : i.cowork ? 'claude-cowork' : 'claude-code';
+  };
+
+  const cleanSeg = (s) => String(s || '').replace(/[\/\\:]+/g, '-').trim();
+
+  /** Where the record of an installed skill would be created, for a category. */
+  AS.recordPath = (skill, category) => {
+    const root = AS.repoRoot();
+    if (!root) return '';
+    const cat = cleanSeg(category) || 'sin-clasificar';
+    if (AS.repoLayout() === 'plataforma') return [root, skill.app, AS.surfaceDir(skill), cat, skill.name].filter(Boolean).join('/');
+    if (skill.app === 'claude') return [root, cat, skill.name].join('/');
+    const own = AS.state.folders[skill.app][0];
+    return [own || root + '/' + AS.APPS[skill.app].label, cat, skill.name].join('/');
+  };
+
+  /** Categories the repository already has for an app, as folder names. */
+  AS.repoCategories = (app) => {
+    const all = AS.data.skills.filter((s) => !s.unfiled && s.category !== GENERAL && s.kind === 'skill');
+    const own = all.filter((s) => s.app === app);
+    return [...new Set((own.length ? own : all).map((s) => s.category))].sort();
+  };
+
+  /** One line of the mirror per skill: what the repository holds against what each platform has installed. */
+  AS.mirrorRows = () =>
+    AS.data.skills.map((s) => {
+      const installed = s.installed.code || s.installed.cowork || s.installed.chatgpt || s.app === 'grokbot';
+      return { skill: s, repo: !s.unfiled, code: s.installed.code, cowork: s.installed.cowork, codex: s.installed.chatgpt, grokbot: s.app === 'grokbot', status: s.unfiled ? 'missing' : installed ? 'both' : 'repo' };
+    });
+
+  /**
+   * Asks once, per repository, for leave to create folders in it. The native side checks the same list
+   * before writing, so nothing is written without this answer.
+   */
+  AS.allowWrite = async () => {
+    const root = AS.repoRoot();
+    if (!root) {
+      AS.toast('Primero añade tu carpeta de skills en Ajustes.');
+      return false;
+    }
+    AS.state.writeAllowed = AS.state.writeAllowed || [];
+    if (AS.state.writeAllowed.includes(root)) return true;
+    const ok = await AS.confirm(
+      '¿Dejas que Archivador Skills escriba en tu carpeta de skills?',
+      `Para guardar en tu repositorio los skills que tienes instalados, la app necesita crear carpetas en ${root}. Solo crea carpetas nuevas con la copia de cada skill: no borra, no mueve y no sobrescribe nada. Puedes retirar el permiso en Ajustes › Carpetas.`,
+      'Permitir',
+    );
+    if (!ok) return false;
+    AS.state.writeAllowed.push(root);
+    await AS.saveState();
+    return true;
+  };
+
+  /** Creates the record of one installed skill. Throws with the reason when it cannot. */
+  AS.createRecord = (skill, category, reveal) => AS.native.call('skill.archive', { from: skill.dir, to: AS.recordPath(skill, category), reveal: !!reveal });
   AS.hasFolders = () => Object.values(AS.state.folders).some((list) => list.length);
 })();
