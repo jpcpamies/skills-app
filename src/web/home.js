@@ -318,7 +318,7 @@
       out.push(
         h(
           'div.empty.welcome',
-          h('span.tile.huge', AS.cube(58)),
+          h('span.tile.huge', AS.brick(62)),
           h('h2', '¿Dónde guardas tus skills?'),
           h('p', 'Elige la carpeta donde los tienes ordenados: una subcarpeta por categoría y, dentro, una carpeta por skill. La app solo la lee; no cambia nada en ella.'),
           h('div.empty-actions', h('button.btn.primary', { onclick: () => AS.app.addFolder('claude') }, AS.icon('folder', 16), 'Elegir carpeta…')),
