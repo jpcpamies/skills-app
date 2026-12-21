@@ -19,7 +19,7 @@ BIN_SUM=$(shasum src/main.swift src/Info.plist | shasum | cut -c1-16)
 printf '{"web":"%s","bin":"%s"}\n' "$WEB_SUM" "$BIN_SUM" > "$APP/Contents/Resources/build.json"
 find "$APP" -name .DS_Store -delete
 
-# Icon (provisional; Jordi's icon style: white tile, lilac→blue shape, glass details; see icon.swift)
+# Icon (the family style: white tile, lilac→blue shape, glass details; see icon.swift)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 mkdir "$TMP/AppIcon.iconset"

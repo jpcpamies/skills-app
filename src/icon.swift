@@ -1,37 +1,12 @@
 // Builds the app icon as an .iconset:  swiftc icon.swift -o icon && ./icon AppIcon.iconset
 // Style (same family as Cafeína): white tile; main shape filled with a vertical
 // lilac → periwinkle → strong blue gradient, no shadow behind it; details in translucent white "glass".
-// Archivador Skills (provisional icon): the shape is a filing box with three index tabs,
-// the glass details are the word "Skills" and the label slot under it.
+// Archivador Skills: the shape is a 2×2 building brick seen from one corner, so its top and
+// two sides show; the glass details are the tops of its four studs. No lettering.
 import AppKit
-import CoreText
 
 func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
     CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: a)
-}
-
-/// Outline of a string set in the rounded system font, with its bounding box centred on `center`.
-func textPath(_ s: String, size: CGFloat, center: CGPoint) -> CGPath {
-    var font = NSFont.systemFont(ofSize: size, weight: .heavy)
-    if let d = font.fontDescriptor.withDesign(.rounded), let f = NSFont(descriptor: d, size: size) { font = f }
-    let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [.font: font, .kern: -size * 0.02]))
-    let raw = CGMutablePath()
-    for run in CTLineGetGlyphRuns(line) as! [CTRun] {
-        let n = CTRunGetGlyphCount(run)
-        var glyphs = [CGGlyph](repeating: 0, count: n)
-        var pos = [CGPoint](repeating: .zero, count: n)
-        CTRunGetGlyphs(run, CFRange(location: 0, length: 0), &glyphs)
-        CTRunGetPositions(run, CFRange(location: 0, length: 0), &pos)
-        let runFont = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName as String] as! CTFont
-        for i in 0..<n {
-            if let g = CTFontCreatePathForGlyph(runFont, glyphs[i], nil) {
-                raw.addPath(g, transform: CGAffineTransform(translationX: pos[i].x, y: pos[i].y))
-            }
-        }
-    }
-    let b = raw.boundingBoxOfPath
-    var t = CGAffineTransform(translationX: center.x - b.midX, y: center.y - b.midY)
-    return raw.copy(using: &t)!
 }
 
 /// Draws the icon on a 1024×1024 canvas (y up).
@@ -55,15 +30,28 @@ func drawIcon(_ c: CGContext) {
     c.addPath(CGPath(roundedRect: tile.insetBy(dx: 1, dy: 1), cornerWidth: 184, cornerHeight: 184, transform: nil))
     c.setStrokeColor(rgb(0x000000, 0.07)); c.setLineWidth(2); c.strokePath()
 
-    // 2. Main shape: a filing box with three index tabs standing above it. No shadow behind it.
-    let box = CGRect(x: 172, y: 226, width: 680, height: 430)
-    let shape = CGMutablePath()
-    shape.addPath(CGPath(roundedRect: box, cornerWidth: 104, cornerHeight: 104, transform: nil))
-    for (x, h) in [(CGFloat(232), CGFloat(150)), (432, 196), (632, 150)] {
-        shape.addPath(CGPath(roundedRect: CGRect(x: x, y: box.maxY - 90, width: 160, height: h), cornerWidth: 46, cornerHeight: 46, transform: nil))
+    // 2. Main shape: the brick. Its corner points at the viewer; x runs right, y runs up.
+    let back = CGPoint(x: 512, y: 721), right = CGPoint(x: 752, y: 601), front = CGPoint(x: 512, y: 481), left = CGPoint(x: 272, y: 601)
+    let drop: CGFloat = 190   // how tall the brick is
+    let studs = [CGPoint(x: 512, y: 661), CGPoint(x: 632, y: 601), CGPoint(x: 392, y: 601), CGPoint(x: 512, y: 541)]
+    let studW: CGFloat = 68, studH: CGFloat = 34, studUp: CGFloat = 38
+    func oval(_ p: CGPoint) -> CGRect { CGRect(x: p.x - studW, y: p.y - studH, width: studW * 2, height: studH * 2) }
+    func studSide(_ p: CGPoint) -> CGPath {
+        let side = CGMutablePath()
+        side.addEllipse(in: oval(p))
+        side.addRect(CGRect(x: p.x - studW, y: p.y, width: studW * 2, height: studUp))
+        return side
     }
-    let body = shape.boundingBoxOfPath
-    let bodyPath: CGPath = shape
+    func studTop(_ p: CGPoint) -> CGPath { CGPath(ellipseIn: oval(CGPoint(x: p.x, y: p.y + studUp)), transform: nil) }
+
+    let hull = CGMutablePath()
+    hull.addLines(between: [back, right, CGPoint(x: right.x, y: right.y - drop), CGPoint(x: front.x, y: front.y - drop), CGPoint(x: left.x, y: left.y - drop), left])
+    hull.closeSubpath()
+    var outline: CGPath = hull
+    for p in studs { outline = outline.union(studSide(p)).union(studTop(p)) }
+    // Soft outer corners, as in the rest of the family: the outline is fattened with round joins.
+    let bodyPath = outline.union(outline.copy(strokingWithWidth: 36, lineCap: .round, lineJoin: .round, miterLimit: 1))
+    let body = bodyPath.boundingBoxOfPath
     c.saveGState(); c.addPath(bodyPath); c.clip(using: .winding)
     c.drawLinearGradient(gradient([rgb(0xC3A8FF), rgb(0xAE95FC), rgb(0x8C8CF9), rgb(0x6F86F9), rgb(0x4A4FF6), rgb(0x3328F4)],
                                   [0, 0.22, 0.45, 0.62, 0.82, 1]),
@@ -71,12 +59,24 @@ func drawIcon(_ c: CGContext) {
     func bloom(_ hex: UInt32, _ a: CGFloat, _ p: CGPoint, _ r: CGFloat) {
         c.drawRadialGradient(gradient([rgb(hex, a), rgb(hex, 0)], [0, 1]), startCenter: p, startRadius: 0, endCenter: p, endRadius: r, options: [])
     }
-    bloom(0xC2A4FF, 0.9, CGPoint(x: body.midX + 60, y: body.maxY - body.height * 0.18), 320)
-    bloom(0x7FA4FB, 0.8, CGPoint(x: body.minX + body.width * 0.16, y: body.minY + body.height * 0.52), 260)
-    bloom(0x2C1FF2, 0.7, CGPoint(x: body.midX + 80, y: body.minY + 20), 300)
+    bloom(0xC2A4FF, 0.9, CGPoint(x: body.midX + 60, y: body.maxY - body.height * 0.18), 300)
+    bloom(0x7FA4FB, 0.8, CGPoint(x: body.minX + body.width * 0.16, y: body.minY + body.height * 0.52), 240)
+    bloom(0x2C1FF2, 0.7, CGPoint(x: body.midX + 80, y: body.minY + 20), 280)
+
+    // The three faces: the top catches the light, the right side falls into shade.
+    func fill(_ pts: [CGPoint], _ color: CGColor) {
+        c.beginPath(); c.addLines(between: pts); c.closePath(); c.setFillColor(color); c.fillPath()
+    }
+    fill([CGPoint(x: 152, y: 661), front, CGPoint(x: 872, y: 661), CGPoint(x: 872, y: 1000), CGPoint(x: 152, y: 1000)], rgb(0xFFFFFF, 0.2))
+    fill([front, CGPoint(x: 872, y: 661), CGPoint(x: 872, y: 100), CGPoint(x: 512, y: 100)], rgb(0x1B14C9, 0.3))
+    for p in studs { c.addPath(studSide(p)); c.setFillColor(rgb(0x3D34E8, 0.34)); c.fillPath() }
+    // The edges where the faces meet, as a thin line of light.
+    c.setStrokeColor(rgb(0xFFFFFF, 0.42)); c.setLineWidth(6); c.setLineCap(.round); c.setLineJoin(.round)
+    c.beginPath(); c.addLines(between: [left, front, right]); c.strokePath()
+    c.beginPath(); c.addLines(between: [front, CGPoint(x: front.x, y: front.y - drop)]); c.strokePath()
     c.restoreGState()
 
-    // 3. Details in frosted "glass".
+    // 3. Details in frosted "glass": the top of each stud.
     func glass(_ path: CGPath, top: CGFloat = 0.92, bottom: CGFloat = 0.78, halo: CGFloat = 0.5) {
         let r = path.boundingBoxOfPath
         c.saveGState()
@@ -90,11 +90,7 @@ func drawIcon(_ c: CGContext) {
         c.addPath(path); c.setStrokeColor(rgb(0xFFFFFF, 0.6)); c.setLineWidth(2); c.strokePath()
     }
     c.saveGState(); c.addPath(bodyPath); c.clip(using: .winding)
-    // 3a. The word, on the front of the box.
-    glass(textPath("Skills", size: 190, center: CGPoint(x: 512, y: 478)))
-    // 3b. The label slot.
-    let slot = CGRect(x: 372, y: 300, width: 280, height: 34)
-    glass(CGPath(roundedRect: slot, cornerWidth: 17, cornerHeight: 17, transform: nil), top: 0.5, bottom: 0.38, halo: 0.16)
+    for p in studs { glass(studTop(p)) }
     c.restoreGState()
 }
 
