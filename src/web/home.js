@@ -160,7 +160,11 @@
   function jump(id) {
     const section = contentEl.querySelector(`[data-section="${CSS.escape(id)}"]`);
     if (!section) return;
-    scrollEl.scrollTo({ top: section.offsetTop - chipsEl.offsetHeight - 6, behavior: 'smooth' });
+    const top = () => section.offsetTop - chipsEl.offsetHeight - 6;
+    scrollEl.scrollTo({ top: top(), behavior: 'smooth' });
+    // The list is redrawn while Claude writes: a glide cut short still has to arrive.
+    clearTimeout(jump.timer);
+    jump.timer = setTimeout(() => section.isConnected && Math.abs(scrollEl.scrollTop - top()) > 4 && scrollEl.scrollTo({ top: top() }), 700);
   }
 
   /** Marks the chip of the category on screen. */
@@ -211,11 +215,22 @@
   function unfiledBanner(categories) {
     const cat = categories.find((c) => c.id === AS.UNFILED);
     if (!cat || home.query.trim() || home.answer) return null;
+    // Say where they are: «installed» alone does not tell which app has them.
+    const rows = AS.mirrorRows().filter((r) => r.status === 'missing');
+    const where = [['code', 'Claude Code'], ['cowork', 'Claude Cowork'], ['codex', 'ChatGPT · Codex']]
+      .map(([key, label]) => [rows.filter((r) => r[key]).length, label])
+      .filter(([n]) => n)
+      .map(([n, label]) => `${n} en ${label}`);
+    const n = rows.length || cat.skills.length;
     return h(
       'div.banner.soft',
       AS.icon('inbox', 18),
-      h('div.banner-text', h('b', `${AS.plural(cat.skills.length, 'skill instalado no está', 'skills instalados no están')} en tu carpeta.`), ' Guárdalos en ella para tenerlos todos bajo tu control.'),
-      h('button.btn.small.outline', { onclick: () => jump(AS.UNFILED) }, 'Verlos'),
+      h(
+        'div.banner-text',
+        h('b', `${AS.plural(n, 'skill está instalado', 'skills están instalados')} en tu Mac, pero no ${n === 1 ? 'tiene' : 'tienen'} copia en tu carpeta de skills.`),
+        where.length ? ` ${where.join(' · ')}.` : '',
+      ),
+      h('button.btn.small.outline', { onclick: () => AS.mirror.open('missing') }, 'Ver cuáles'),
       h('button.btn.small.primary', { onclick: () => AS.mirror.propose() }, 'Guardarlos…'),
     );
   }

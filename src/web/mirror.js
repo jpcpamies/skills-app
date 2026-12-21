@@ -46,7 +46,7 @@
         ? h(
             'div.banner',
             AS.icon('inbox', 18),
-            h('div.banner-text', h('b', `${AS.plural(missing, 'skill instalado no está', 'skills instalados no están')} en tu repositorio.`), ' La app puede crear su carpeta, ordenada por plataforma, superficie y categoría. Tú decides cuáles.'),
+            h('div.banner-text', h('b', `${AS.plural(missing, 'skill está instalado', 'skills están instalados')} en tu Mac sin copia en tu carpeta de skills.`), ' La columna marcada dice en qué aplicación está cada uno. La app puede crear su carpeta aquí; tú decides cuáles.'),
             h('button.btn.small.primary', { onclick: () => mirror.propose() }, 'Revisar y guardar…'),
           )
         : h('div.banner.soft', AS.icon('check', 18), h('div.banner-text', h('b', 'Tu repositorio está al día.'), ' Todo lo que tienes instalado está guardado en él.'));
@@ -55,7 +55,7 @@
       h(
         'div.d-top.m-top',
         h('button.backlink', { onclick: () => mirror.close() }, AS.icon('back', 16), 'Archivador'),
-        h('div.m-head', h('h1', 'Espejo'), h('p', 'Lo que tienes instalado en cada plataforma, frente a lo que guardas en tu repositorio.'), repo ? h('p.dialog-path', repo, ' · organizado ', AS.repoLayout() === 'plataforma' ? 'por plataforma, superficie y categoría' : 'por categoría') : null),
+        h('div.m-head', h('h1', 'Espejo'), h('p', 'Cada fila es un skill. «Tu repositorio» es tu carpeta de skills; las demás columnas dicen en qué aplicación está instalado.'), repo ? h('p.dialog-path', repo, ' · organizado ', AS.repoLayout() === 'plataforma' ? 'por plataforma, superficie y categoría' : 'por categoría') : null),
         h(
           'div.seg.m-seg',
           FILTERS.map(([id, label]) => h('button', { class: mirror.filter === id ? 'on' : '', onclick: () => { mirror.filter = id; render(); } }, label, h('span.seg-n', count(id)))),
