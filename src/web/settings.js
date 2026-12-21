@@ -1,0 +1,231 @@
+// Archivador Skills web app · settings: folders, Claude, generated cards, about.
+(function () {
+  const AS = window.AS;
+  const h = AS.h;
+
+  const MODELS = [
+    ['claude-sonnet-5-5', 'Sonnet 5.5 (recomendado)'],
+    ['claude-opus-5-5', 'Opus 5.5'],
+    ['claude-haiku-5-5', 'Haiku 5.5 (más rápido)'],
+  ];
+  const QUESTIONS = {
+    claude: 'Elige la carpeta donde guardas tus skills de Claude',
+    chatgpt: 'Elige la carpeta donde guardas tus skills de ChatGPT',
+    grokbot: 'Elige la carpeta donde guardas tus habilidades de Grokbot',
+  };
+
+  const settings = (AS.settings = { tab: 'folders', close: null });
+  let pane;
+
+  /** Asks for a folder and adds it to an app. Returns true when one was added. */
+  settings.addFolder = async (app) => {
+    const path = await AS.native.call('folder.pick', { message: QUESTIONS[app], prompt: 'Elegir' });
+    if (!path) return false;
+    const list = AS.state.folders[app];
+    if (!list.includes(path)) list.push(path);
+    AS.state.welcomed = true;
+    await AS.saveState();
+    return true;
+  };
+
+  function row(label, hint, control) {
+    return h('div.set-row', h('div.set-text', h('div.set-label', label), hint ? h('div.set-hint', hint) : null), h('div.set-control', control));
+  }
+
+  function foldersPane() {
+    const block = (app, hint) => {
+      const list = AS.state.folders[app];
+      return [
+        h('h4', AS.APPS[app].label),
+        h('p.set-note', hint),
+        list.length
+          ? h(
+              'div.folder-list',
+              list.map((path) =>
+                h(
+                  'div.folder-row',
+                  AS.icon('folder', 17),
+                  h('div.folder-text', path),
+                  h('button.iconbtn.small', { title: 'Mostrar en el Finder', onclick: () => AS.native.call('file.reveal', { path }) }, AS.icon('external', 15)),
+                  h(
+                    'button.iconbtn.small',
+                    {
+                      title: 'Quitar de la lista (no borra nada del disco)',
+                      onclick: async () => {
+                        AS.state.folders[app] = list.filter((p) => p !== path);
+                        await AS.saveState();
+                        render();
+                        AS.app.rescan(false);
+                      },
+                    },
+                    AS.icon('close', 15),
+                  ),
+                ),
+              ),
+            )
+          : null,
+        h('div.set-foot', h('button.btn.small.outline', { onclick: async () => (await settings.addFolder(app)) && (render(), AS.app.rescan(false)) }, AS.icon('plus', 15), 'Añadir carpeta…')),
+      ];
+    };
+    const exclude = h('input.field', {
+      type: 'text',
+      value: AS.state.exclude,
+      spellcheck: false,
+      onchange: async () => {
+        AS.state.exclude = exclude.value;
+        await AS.saveState();
+        AS.app.rescan(false);
+      },
+    });
+    return [
+      h('h2', 'Carpetas'),
+      h('p.set-intro', 'La app solo lee estas carpetas. Cada subcarpeta de primer nivel es una categoría y, dentro, cada carpeta con un SKILL.md es un skill.'),
+      ...block('claude', 'Tu carpeta de skills de Claude. Si dentro hay una carpeta «ChatGPT» o «Grokbot», sus skills se cuentan en esa aplicación.'),
+      ...block('chatgpt', 'Opcional: una carpeta aparte con tus skills de ChatGPT.'),
+      ...block('grokbot', 'La carpeta donde guardas las habilidades de Grokbot. Vale un documento por habilidad.'),
+      h('h4', 'Carpetas que no se leen'),
+      h('p.set-note', 'Nombres de carpeta separados por comas: lo que haya dentro no aparece en el archivador.'),
+      exclude,
+    ];
+  }
+
+  function claudePane() {
+    const ai = AS.ai;
+    const texts = {
+      ok: 'Conectado. Claude responde con tu cuenta.',
+      ready: 'Claude Code está instalado y con sesión iniciada.',
+      unknown: 'Comprobando…',
+      'no-cli': 'No encuentro Claude Code en este Mac.',
+      login: 'Hace falta iniciar sesión.',
+    };
+    const good = ai.status === 'ok' || ai.status === 'ready';
+    const select = h(
+      'select.select',
+      {
+        onchange: async () => {
+          AS.state.model = select.value;
+          await AS.saveState();
+        },
+      },
+      MODELS.map(([id, label]) => h('option', { value: id, selected: AS.state.model === id }, label)),
+    );
+    const testBtn = h(
+      'button.btn.small.outline',
+      {
+        onclick: async () => {
+          testBtn.textContent = 'Probando…';
+          const ok = await ai.test();
+          AS.toast(ok ? 'Claude ha respondido: todo en orden.' : ai.message(ai.status, ai.detail));
+          render();
+          AS.home.render();
+        },
+      },
+      'Probar',
+    );
+    return [
+      h('h2', 'Claude'),
+      h('p.set-intro', 'Archivador Skills no guarda tu contraseña ni habla con Anthropic por su cuenta: usa Claude Code, que ya tienes instalado, con la sesión de tu suscripción de Claude.'),
+      row('Estado', texts[ai.status] || ai.message(ai.status, ai.detail), h('span.state-dot', { class: good ? 'good' : ai.status === 'unknown' ? '' : 'bad' })),
+      row('Cuenta', 'El inicio de sesión se abre en el Terminal, dentro de Claude Code. Al terminar, vuelve aquí y pulsa Probar.', [h('button.btn.small.outline', { onclick: () => AS.app.login() }, 'Iniciar sesión'), testBtn]),
+      row('Modelo', 'El que escribe los resúmenes, las fichas y las respuestas.', select),
+      ai.status === 'no-cli' ? h('p.set-note', 'Instala Claude Code desde ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); AS.native.call('url.open', { url: 'https://code.claude.com/docs/es/setup' }); } }, 'code.claude.com'), ' y vuelve a abrir la app.') : null,
+      h('h4', 'Qué se envía a Claude'),
+      h('p.set-note', 'Solo cuando hace falta: el texto de los skills que resume o explica y, con cada pregunta, el índice de tus skills y el contenido de los más relacionados. Claude tiene la instrucción de no copiar datos sensibles en lo que escribe.'),
+    ];
+  }
+
+  function cardsPane() {
+    const skills = AS.data.skills;
+    const withSummary = skills.filter(AS.hasSummary).length;
+    const withCard = skills.filter(AS.hasCard).length;
+    const pending = skills.filter((s) => !AS.hasCard(s));
+    const auto = h('button.switch', {
+      class: AS.state.autoSummaries ? 'on' : '',
+      onclick: async () => {
+        AS.state.autoSummaries = !AS.state.autoSummaries;
+        await AS.saveState();
+        render();
+        if (AS.state.autoSummaries) AS.app.summarize();
+      },
+    }, h('i'));
+    return [
+      h('h2', 'Fichas'),
+      h('p.set-intro', 'Claude escribe un resumen de cada skill y, al abrirlo, su descripción y su diagrama. Se guardan en este Mac y solo se rehacen si el skill cambia.'),
+      row('Resúmenes automáticos', `Al leer las carpetas, Claude resume los skills nuevos o cambiados. Hechos: ${withSummary} de ${skills.length}.`, auto),
+      row(
+        'Descripciones y diagramas',
+        `Hechas: ${withCard} de ${skills.length}. Se escriben al abrir cada skill; también puedes pedirlas todas de una vez.`,
+        h(
+          'button.btn.small.outline',
+          {
+            class: pending.length ? '' : 'disabled',
+            onclick: async () => {
+              if (!pending.length) return;
+              if (!(await AS.confirm('Generar todas las fichas', `Claude va a leer ${AS.plural(pending.length, 'skill', 'skills')} y a escribir su descripción y su diagrama. Gasta uso de tu plan y puede tardar un buen rato; puedes seguir usando la app mientras.`, 'Generar'))) return;
+              settings.close && settings.close();
+              AS.app.makeAll(pending);
+            },
+          },
+          pending.length ? `Generar ${pending.length}` : 'Todo hecho',
+        ),
+      ),
+      row(
+        'Borrar lo generado',
+        'Quita resúmenes, descripciones y diagramas. Tus skills no se tocan.',
+        h(
+          'button.btn.small.outline',
+          {
+            onclick: async () => {
+              if (!(await AS.confirm('Borrar las fichas generadas', 'Se borran los resúmenes, descripciones y diagramas que ha escrito Claude. Tus skills no cambian. No se puede deshacer, pero Claude puede volver a escribirlas.', 'Borrar'))) return;
+              await AS.native.call('cache.clear');
+              AS.cache = {};
+              for (const s of AS.data.skills) s.card = null;
+              AS.rebuildCategories();
+              render();
+              AS.home.render();
+              AS.toast('Fichas borradas.');
+            },
+          },
+          'Borrar',
+        ),
+      ),
+    ];
+  }
+
+  function aboutPane(info) {
+    return [
+      h('h2', 'Acerca de'),
+      h('p.set-intro', 'Archivador Skills te enseña qué skills tienes, por categorías y por aplicación, y te los explica con Claude.'),
+      row('Versión', null, h('span.set-value', info.version || '—')),
+      row('Ajustes', info.statePath, h('button.btn.small.outline', { onclick: () => AS.native.call('file.reveal', { path: info.statePath }) }, 'Mostrar')),
+      row('Fichas generadas', info.cachePath, h('button.btn.small.outline', { onclick: () => AS.native.call('file.reveal', { path: info.cachePath }) }, 'Mostrar')),
+      h('p.set-note', 'Los diagramas se dibujan con Mermaid (licencia MIT). La app no es un producto de Anthropic ni está avalada por ella.'),
+    ];
+  }
+
+  async function render() {
+    if (!pane) return;
+    const info = settings.tab === 'about' ? await AS.native.call('app.info').catch(() => ({})) : {};
+    const content = { folders: foldersPane, claude: claudePane, cards: cardsPane, about: () => aboutPane(info) }[settings.tab]();
+    pane.replaceChildren(...content.flat().filter(Boolean));
+    for (const b of document.querySelectorAll('.set-tab')) b.classList.toggle('on', b.dataset.tab === settings.tab);
+  }
+
+  settings.open = (tab) => {
+    if (settings.close) settings.close();
+    settings.tab = tab || settings.tab;
+    pane = h('div.set-pane');
+    const item = (id, icon, label) => h('button.set-tab', { 'data-tab': id, onclick: () => { settings.tab = id; render(); } }, AS.icon(icon, 17), label);
+    const close = AS.dialog(
+      h(
+        'div.settings',
+        h('div.set-nav', h('button.iconbtn.set-close', { onclick: () => close() }, AS.icon('close', 17)), item('folders', 'folder', 'Carpetas'), item('claude', 'spark', 'Claude'), item('cards', 'doc', 'Fichas'), item('about', 'check', 'Acerca de')),
+        pane,
+      ),
+      { onclose: () => { settings.close = null; pane = null; } },
+    );
+    settings.close = close;
+    render();
+  };
+  settings.refresh = () => render();
+})();
