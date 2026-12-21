@@ -116,6 +116,7 @@ def claude_run(prompt, system, model):
 
 
 def handle(cmd, a):
+    (DATA / "fichas").mkdir(parents=True, exist_ok=True)  # build.sh wipes build/, where this lives by default
     if cmd == "state.load":
         return STATE.read_text() if STATE.exists() else ""
     if cmd == "state.save":
