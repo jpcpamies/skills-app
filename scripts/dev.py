@@ -160,11 +160,15 @@ def handle(cmd, a):
         return dst
     if cmd == "claude.status":
         return {"installed": bool(CLAUDE), "path": CLAUDE or "", "loggedIn": True}
+    if cmd == "claude.login":
+        import time
+        time.sleep(2.5)  # stands for the time spent in the browser
+        return {"ok": True}
     if cmd == "claude.run":
         return claude_run(a["prompt"], a.get("system", ""), a.get("model", "claude-sonnet-5-5"))
     if cmd == "app.info":
         return {"version": "dev", "statePath": str(STATE), "cachePath": str(DATA / "fichas"), "home": HOME}
-    if cmd in ("file.reveal", "url.open", "app.open", "clipboard.write", "claude.cancel", "claude.login"):
+    if cmd in ("file.reveal", "url.open", "app.open", "clipboard.write", "claude.cancel", "claude.login.cancel"):
         print("[dev]", cmd, a)
         return True
     raise ValueError("unknown command: " + cmd)

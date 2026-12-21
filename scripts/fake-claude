@@ -22,6 +22,12 @@ if args[:2] == ["auth", "status"]:
     print(json.dumps({"loggedIn": os.environ.get("FAKE_CLAUDE_FAIL") != "login", "authMethod": "claude.ai", "subscriptionType": "max"}))
     sys.exit(0)
 
+if args[:2] == ["auth", "login"]:
+    print("Opening browser to sign in…", flush=True)
+    time.sleep(2)
+    print("Login successful.")
+    sys.exit(0)
+
 prompt = sys.stdin.read()
 stream = "stream-json" in args
 

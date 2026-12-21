@@ -144,7 +144,7 @@
       h('h2', 'Claude'),
       h('p.set-intro', 'Archivador Skills no guarda tu contraseña ni habla con Anthropic por su cuenta: usa Claude Code, que ya tienes instalado, con la sesión de tu suscripción de Claude.'),
       row('Estado', texts[ai.status] || ai.message(ai.status, ai.detail), h('span.state-dot', { class: good ? 'good' : ai.status === 'unknown' ? '' : 'bad' })),
-      row('Cuenta', 'El inicio de sesión se abre en el Terminal, dentro de Claude Code. Al terminar, vuelve aquí y pulsa Probar.', [h('button.btn.small.outline', { onclick: () => AS.app.login() }, 'Iniciar sesión'), testBtn]),
+      row('Cuenta', 'Se abre tu navegador para que entres con tu cuenta de Claude. La sesión la guarda Claude Code, no esta app.', [h('button.btn.small.outline', { onclick: () => AS.app.login() }, 'Iniciar sesión'), testBtn]),
       row('Modelo', 'El que escribe los resúmenes, las fichas y las respuestas.', select),
       ai.status === 'no-cli' ? h('p.set-note', 'Instala Claude Code desde ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); AS.native.call('url.open', { url: 'https://code.claude.com/docs/es/setup' }); } }, 'code.claude.com'), ' y vuelve a abrir la app.') : null,
       h('h4', 'Qué se envía a Claude'),

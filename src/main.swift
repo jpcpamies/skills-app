@@ -205,6 +205,51 @@ func runClaude(_ args: [String], timeout: TimeInterval = 20) -> (code: Int32, ou
     return (p.terminationStatus, String(decoding: data, as: UTF8.self))
 }
 
+/// Signing in, out of sight: Claude Code's own `auth login`, started by the app. It opens the
+/// browser, waits there for the user and stores the session itself. The app never sees it:
+/// it only learns whether the command ended well.
+final class ClaudeLogin {
+    private let process = Process()
+    private let input = Pipe()   // kept open: the command waits on it while the browser works
+    private var output = Data()
+    private(set) var cancelled = false
+
+    func start(done: @escaping ([String: Any]) -> Void) {
+        guard let bin = locateClaude() else { done(["ok": false, "error": "no-cli"]); return }
+        process.executableURL = URL(fileURLWithPath: bin)
+        process.arguments = ["auth", "login"]
+        process.environment = claudeEnvironment()
+        process.currentDirectoryURL = workDir
+        let out = Pipe()
+        process.standardOutput = out
+        process.standardError = out
+        process.standardInput = input
+        out.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if !data.isEmpty { DispatchQueue.main.async { self?.output.append(data) } }
+        }
+        process.terminationHandler = { [weak self] p in
+            DispatchQueue.main.async {
+                out.fileHandleForReading.readabilityHandler = nil
+                guard let self = self else { return }
+                if self.cancelled { done(["ok": false, "error": "cancelled"]); return }
+                // What the command said, without the sign-in address.
+                let said = String(decoding: self.output, as: UTF8.self).split(separator: "\n").filter { !$0.contains("http") }.suffix(3).joined(separator: " ")
+                done(["ok": p.terminationStatus == 0, "error": p.terminationStatus == 0 ? "" : "failed", "detail": String(said.prefix(300))])
+            }
+        }
+        do { try process.run() } catch { done(["ok": false, "error": "failed", "detail": error.localizedDescription]); return }
+        // Nobody signs in after ten minutes: let go of the command.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 600) { [weak self] in self?.cancel() }
+    }
+
+    func cancel() {
+        guard process.isRunning else { return }
+        cancelled = true
+        process.terminate()
+    }
+}
+
 /// One question to Claude. Text arrives in pieces through `onText`; `done` gets the whole answer.
 final class ClaudeRun {
     let id: String
@@ -316,6 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     private var window: NSWindow!
     private var webView: WKWebView!
     private var runs: [String: ClaudeRun] = [:]
+    private var login: ClaudeLogin?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         buildMenu()
@@ -497,7 +543,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
 
         case "claude.login":
-            // Signing in happens in Claude Code itself, in the user's Terminal. This app only opens it.
+            // Signing in happens in Claude Code itself. Normally out of sight (the browser is all
+            // the user sees); in the Terminal only when asked, as a way out if that fails.
+            if body["terminal"] as? Bool != true {
+                login?.cancel()
+                let attempt = ClaudeLogin()
+                login = attempt
+                attempt.start { [weak self] reply in
+                    if self?.login === attempt { self?.login = nil }
+                    replyHandler(reply, nil)
+                }
+                return
+            }
             let script = supportDir.appendingPathComponent("Conectar con Claude.command")
             let text = "#!/bin/zsh -il\nclear\necho 'Archivador Skills · inicio de sesión en Claude'\necho\nclaude auth login\necho\necho 'Listo. Ya puedes cerrar esta ventana y volver a Archivador Skills.'\n"
             do {
@@ -506,6 +563,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 NSWorkspace.shared.open(script)
                 replyHandler(true, nil)
             } catch { replyHandler(nil, error.localizedDescription) }
+
+        case "claude.login.cancel":
+            login?.cancel()
+            replyHandler(true, nil)
 
         case "claude.run":
             guard let id = body["id"] as? String, let prompt = body["prompt"] as? String else { replyHandler(nil, "missing prompt"); return }

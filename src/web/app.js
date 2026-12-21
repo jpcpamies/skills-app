@@ -38,19 +38,55 @@
     if (await AS.settings.addFolder(appId)) await app.rescan(true);
   };
 
-  app.login = async () => {
+  /**
+   * Signs in to Claude without leaving the app: Claude Code does it out of sight and the
+   * browser is all the user sees. `terminal` does it in the Terminal instead, as a way out.
+   */
+  app.login = async (terminal) => {
     await AS.ai.check();
     if (AS.ai.status === 'no-cli') {
       AS.toast('Primero instala Claude Code: la app lo usa para hablar con Claude.');
       return;
     }
-    try {
-      await AS.native.call('claude.login');
-      AS.toast('Se ha abierto el Terminal. Inicia sesión allí y vuelve a la app.', 6000);
-      app.awaitingLogin = true;
-    } catch (e) {
-      AS.toast('No se ha podido abrir el Terminal: ' + (e.message || e));
+    if (terminal === true) {
+      try {
+        await AS.native.call('claude.login', { terminal: true });
+        AS.toast('Se ha abierto el Terminal. Inicia sesión allí y vuelve a la app.', 6000);
+        app.awaitingLogin = true;
+      } catch (e) {
+        AS.toast('No se ha podido abrir el Terminal: ' + (e.message || e));
+      }
+      return;
     }
+    if (app.signingIn) return;
+    app.signingIn = true;
+    let open = true;
+    const close = AS.dialog(
+      AS.h(
+        'div.dialog.mid.login',
+        AS.h('div.spinner'),
+        AS.h('h3', 'Inicia sesión en Claude'),
+        AS.h('p.dialog-text', 'Se ha abierto tu navegador. Entra con tu cuenta de Claude y pulsa «Autorizar»; al terminar, vuelve aquí: esta ventana se cierra sola.'),
+        AS.h(
+          'div.dialog-actions',
+          AS.h('button.btn.ghost', { title: 'Si el navegador te pide pegar un código, hazlo desde el Terminal', onclick: () => { close(); app.login(true); } }, 'Hacerlo en el Terminal'),
+          AS.h('button.btn.outline', { onclick: () => close() }, 'Cancelar'),
+        ),
+      ),
+      { onclose: () => { if (open) AS.native.call('claude.login.cancel').catch(() => {}); open = false; } },
+    );
+    let reply;
+    try {
+      reply = await AS.native.call('claude.login');
+    } catch (e) {
+      reply = { ok: false, error: 'failed', detail: e.message || String(e) };
+    }
+    app.signingIn = false;
+    const wasOpen = open;
+    open = false;
+    if (wasOpen) close();
+    if (reply && reply.ok) await app.connect();
+    else if (wasOpen && (!reply || reply.error !== 'cancelled')) AS.toast('No se ha completado el inicio de sesión.' + (reply && reply.detail ? ' ' + reply.detail : ''), 6000);
   };
 
   /** Checks the account with one small real request, then catches up with the summaries. */

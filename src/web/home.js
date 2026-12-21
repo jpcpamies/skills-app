@@ -197,7 +197,7 @@
       return h(
         'div.banner',
         AS.icon('spark', 18),
-        h('div.banner-text', h('b', 'Conecta tu cuenta de Claude.'), ' Con ella Claude resume cada skill, explica cómo funciona y responde a tus preguntas. El inicio de sesión se abre en el Terminal, en Claude Code.'),
+        h('div.banner-text', h('b', 'Conecta tu cuenta de Claude.'), ' Con ella Claude resume cada skill, explica cómo funciona y responde a tus preguntas. Se abre tu navegador para que entres con tu cuenta.'),
         h('button.btn.small.outline', { onclick: () => AS.app.connect() }, 'Ya he iniciado sesión'),
         h('button.btn.small.primary', { onclick: () => AS.app.login() }, 'Iniciar sesión'),
       );

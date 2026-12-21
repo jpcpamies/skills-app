@@ -392,3 +392,8 @@ button.m-row.missing:hover { background: #fff4de; }
 .p-path { margin-top: 2px; color: var(--muted); font: 12px/1.4 ui-monospace, 'SF Mono', Menlo, monospace; overflow-wrap: anywhere; }
 .p-note { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; }
 .p-new { width: 190px; height: 34px; }
+
+.dialog.login { text-align: center; padding-top: 30px; }
+.dialog.login .spinner { margin: 0 auto 14px; }
+.dialog.login .dialog-text { margin: 0 auto; max-width: 400px; }
+.dialog.login .dialog-actions { justify-content: center; }
