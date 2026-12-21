@@ -170,7 +170,8 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
     def do_POST(self):
-        if self.path != "/__native":
+        # JSON only: a page from another site cannot send it without a preflight, which is never answered.
+        if self.path != "/__native" or "application/json" not in self.headers.get("Content-Type", ""):
             self.send_error(404)
             return
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
