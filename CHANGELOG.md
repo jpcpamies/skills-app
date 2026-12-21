@@ -17,4 +17,6 @@
 - Sistemas de skills: la app detecta los skills que trabajan juntos; tercera pestaña en la ficha con el diagrama del sistema y skills que abren su ficha al pulsarlos.
 - Barra lateral como la de TeleProm, plegable: Skills, Sistemas de skills y Espejo; categorías desplegables y un botón «Ajustes» con la cuenta de Claude y las carpetas.
 - Fichas por adelantado: Claude prepara en segundo plano la ficha de cada skill y el dibujo de cada sistema, para que se abran al instante.
+- La app revisa sola las carpetas cada cinco minutos y al volver a ella; lo que Claude deja a medias se reanuda al abrirla.
+- Una versión nueva instalada con la app abierta se carga sin cerrarla; si cambia el programa, la app ofrece reiniciar.
 - El inicio de sesión en Claude se hace sin mostrar el Terminal. Las barras de scroll no se dibujan.
