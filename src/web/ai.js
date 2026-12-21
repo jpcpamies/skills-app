@@ -1,8 +1,9 @@
 // Archivador Skills web app · Claude: what the app asks and how it reads the answers.
 //
-// Three jobs, all done by the model the user chose (Sonnet 5.5 by default):
+// Four jobs, all done by the model the user chose (Sonnet 5.5 by default):
 // - summaries: a title, a one-line summary and the work surface of each skill, in batches;
 // - card: the description (a README) and the diagram of one skill;
+// - system: the name and the diagram of a group of skills that work together;
 // - ask: a synthetic answer to a question, with the skills it rests on.
 // Answers come back in line-based blocks with delimiters, not JSON: Markdown and Mermaid
 // survive that untouched.
@@ -201,6 +202,32 @@ Una línea por skill, en el mismo orden, sin encabezados ni nada más.`;
     return done;
   }
 
+  /** Proposes a category folder for each skill: {skillId: 'category'}. Existing categories first. */
+  ai.suggestCategories = async (skills, categories) => {
+    const list = skills.map((s, i) => `[${refOf(i)}] ${s.name} — ${AS.summaryOf(s) || s.desc.slice(0, 300) || 'sin descripción'}`).join('\n');
+    const prompt = `<<<CATEGORIAS>>>
+Estos skills están instalados pero aún no están guardados en el repositorio de skills de la persona. Propón en qué carpeta de categoría guardar cada uno.
+
+Categorías que ya existen (úsalas siempre que encajen): ${categories.join(', ') || 'ninguna todavía'}
+Solo si ninguna encaja, propone una nueva: minúsculas, sin tildes, palabras unidas con guiones, de 1 a 3 palabras.
+
+Escribe UNA línea por skill con este formato exacto, y nada más:
+ref | categoria
+
+SKILLS
+${list}`;
+    const text = await ai.run(prompt, { priority: true }).promise;
+    const out = {};
+    for (const line of text.split('\n')) {
+      const parts = line.split('|').map((p) => p.trim());
+      const m = /^\[?S(\d+)\]?$/.exec(parts[0] || '');
+      const skill = m && skills[Number(m[1]) - 1];
+      const cat = (parts[1] || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ]+/g, '-').replace(/^-|-$/g, '');
+      if (skill && cat) out[skill.id] = categories.find((c) => c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === cat) || cat;
+    }
+    return out;
+  };
+
   /** Summaries for every skill that has none (or whose file changed). Safe to call again while it runs. */
   ai.summarizeMissing = async () => {
     if (ai.working.summaries) return;
@@ -280,11 +307,10 @@ Objetivo: que alguien entienda de un vistazo cómo funciona el skill por dentro,
 4. \`leyenda\`: una línea por cada clase usada, p. ej. \`f1 | Fase 1 · Preparar el material\`, \`io | Archivos y carpetas\`, \`humano | Tú decides\`. En diagramas que no son flowchart, 2 a 4 líneas con \`-\` como clase que expliquen cómo leerlo.
 5. \`notas\`: de 2 a 5 notas de pizarra que cuenten lo que el dibujo solo no dice: por qué existe un paso, dónde acaban los archivos, el error típico, qué no hace. De 8 a 24 palabras cada una. \`idNodo\` es el id de un nodo existente (en flowchart) o \`-\`.`;
 
-  function parseCard(text) {
-    const b = blocks(text);
-    const readme = (b.DESCRIPCION || '').trim();
-    const raw = b.DIAGRAMA || '';
-    const code = /```(?:mermaid)?\s*\n([\s\S]*?)```/.exec(raw);
+  /** The «tipo / titulo / ```mermaid``` / leyenda / notas» block Claude writes for a diagram. */
+  function parseDiagram(raw) {
+    const code = /```(?:mermaid)?\s*\n([\s\S]*?)```/.exec(raw || '');
+    if (!code) return null;
     const field = (name) => {
       const m = new RegExp('^' + name + ':\\s*(.+)$', 'mi').exec(raw.replace(/```[\s\S]*?```/, ''));
       return m ? m[1].trim() : '';
@@ -300,17 +326,17 @@ Objetivo: que alguien entienda de un vistazo cómo funciona el skill por dentro,
         : [];
     };
     return {
-      readme,
-      diagrama: code
-        ? {
-            tipo: field('tipo'),
-            titulo: field('titulo'),
-            mermaid: code[1].trim(),
-            leyenda: section('leyenda', 'notas').map((p) => ({ clase: p[0], texto: p.slice(1).join(' | ') })),
-            notas: section('notas', 'zzz').map((p) => ({ nodo: p[0], texto: p.slice(1).join(' | ') })),
-          }
-        : null,
+      tipo: field('tipo'),
+      titulo: field('titulo'),
+      mermaid: code[1].trim(),
+      leyenda: section('leyenda', 'notas').map((p) => ({ clase: p[0], texto: p.slice(1).join(' | ') })),
+      notas: section('notas', 'zzz').map((p) => ({ nodo: p[0], texto: p.slice(1).join(' | ') })),
     };
+  }
+
+  function parseCard(text) {
+    const b = blocks(text);
+    return { readme: (b.DESCRIPCION || '').trim(), diagrama: parseDiagram(b.DIAGRAMA) };
   }
   ai.parseCard = parseCard;
 
@@ -353,6 +379,85 @@ Objetivo: que alguien entienda de un vistazo cómo funciona el skill por dentro,
     return entry.promise;
   };
   ai.isMaking = (skill) => inFlight.has(skill.key);
+
+  // ---------- system: several skills that work together ----------
+
+  const SYSTEM_RULES = `Estos skills trabajan juntos y forman un sistema. Explica el sistema y dibújalo. Devuelve dos bloques, con estos delimitadores exactos y en este orden:
+
+<<<SISTEMA>>>
+nombre: <nombre del sistema, de 2 a 5 palabras, sin comillas. Di para qué sirve, no cómo se llama un skill. Ejemplo: Notas de voz a NotebookLM>
+resumen: <una frase de 90 a 150 caracteres: qué consigue el sistema de principio a fin>
+
+<<<DIAGRAMA>>>
+tipo: flowchart
+titulo: <frase corta que diga qué muestra el diagrama>
+\`\`\`mermaid
+<código Mermaid>
+\`\`\`
+leyenda:
+<clase> | <qué significa>
+notas:
+<idNodo> | <nota>
+<<<FIN>>>
+
+REGLAS DEL DIAGRAMA
+Objetivo: que se vea de un vistazo cómo se reparten el trabajo los skills: quién empieza, quién llama a quién, qué pasa de uno a otro y dónde acaba.
+1. Usa \`flowchart LR\`.
+2. Cada skill del sistema es UN nodo cuyo id es exactamente su referencia (K1, K2…). No cambies esos ids ni los uses para otra cosa: la app los usa para abrir cada skill. Texto del nodo: el título del skill, máximo 5 palabras, entre comillas dobles: K1["Depurar la transcripción"].
+3. Si un skill de la lista no participa de verdad (solo se le nombra de pasada, o es una ayuda genérica), déjalo fuera. Deben quedar al menos dos.
+4. Puedes añadir, con otros ids (T, A1, X1…), como mucho 6 nodos más: la tarea programada que lo pone en marcha (id T, clase \`tarea\`), lo que entra y lo que sale (clase \`io\`), servicios externos (clase \`ext\`) y los puntos donde decide la persona (clase \`humano\`).
+5. Clases de los skills con \`:::\`: \`f1\` a \`f6\` según la fase o el papel que tienen en el sistema (misma fase, misma clase). Si hay fases claras, un \`subgraph\` por fase con título entre comillas: subgraph F1["Fase 1 · Transcribir"].
+6. Flechas con etiqueta breve que diga qué pasa de un skill a otro: K1 -->|"nota depurada"| K2
+7. Sintaxis segura: nada de paréntesis, comillas dobles ni punto y coma dentro de los textos; nada de HTML salvo <br/>. No escribas \`classDef\`, \`style\`, \`linkStyle\`, \`%%{init}%%\` ni \`click\`.
+8. \`leyenda\`: una línea por cada clase usada, p. ej. \`f1 | Fase 1 · Transcribir\`, \`tarea | Tarea programada\`, \`io | Archivos y carpetas\`.
+9. \`notas\`: de 2 a 5 notas de pizarra que cuenten lo que el dibujo solo no dice: por qué el trabajo está partido así, qué skill se puede usar suelto, dónde suele fallar la cadena. De 8 a 24 palabras cada una. \`idNodo\` es el id de un nodo existente.`;
+
+  const sysRef = (i) => 'K' + (i + 1);
+
+  function systemMaterial(sys) {
+    const ref = (m) => sysRef(sys.members.indexOf(m));
+    const list = sys.members
+      .map((m) => `=== [${ref(m)}] ${m.name} — ${AS.titleOf(m)} (${appLine(m)})\nQué hace: ${AS.summaryOf(m)}\nDescripción del autor: ${(m.desc || '—').slice(0, 700)}\nExtracto:\n${excerpt(m, sys.members.length > 8 ? 1100 : 2200)}`)
+      .join('\n\n');
+    const calls = sys.edges.length ? sys.edges.map(([a, b]) => `${ref(a)} nombra a ${ref(b)}`).join('; ') : '(ninguna detectada)';
+    const task = sys.task
+      ? `TAREA PROGRAMADA QUE LO PONE EN MARCHA: ${sys.task.name}\n${(sys.task.desc || '').slice(0, 600)}\n${sys.task.text.slice(0, 5000)}\nSkills que lanza directamente: ${sys.direct.map(ref).join(', ')}\n\n`
+      : 'Ninguna tarea programada lanza este sistema: no dibujes el nodo T.\n\n';
+    return `${task}RELACIONES DETECTADAS POR LA APP (orientativas; mandan los textos): ${calls}\n\nSKILLS DEL SISTEMA\n\n${list}`;
+  }
+
+  /** Keeps a diagram only if at least two of its nodes are skills of the system. */
+  function systemNodes(sys, mermaid) {
+    return sys.members.map((m, i) => sysRef(i)).filter((ref) => new RegExp('(^|[^\\w])' + ref + '($|[^\\w])', 'm').test(mermaid));
+  }
+
+  const sysFlight = new Map();
+
+  /** Names one system and draws how its skills share the work. */
+  ai.makeSystem = (sys, opts = {}) => {
+    if (sysFlight.has(sys.key)) return sysFlight.get(sys.key);
+    const fix = opts.fixError ? `\n\nEl diagrama anterior no se pudo dibujar. Error de Mermaid: «${String(opts.fixError).slice(0, 300)}». Escríbelo de nuevo, más simple y respetando la sintaxis segura.` : '';
+    ai.working.cards++;
+    ai.changed();
+    const promise = ai
+      .run(SYSTEM_RULES + fix + '\n\n' + systemMaterial(sys), { priority: true })
+      .promise.then(async (text) => {
+        const b = blocks(text);
+        const field = (name) => ((new RegExp('^' + name + ':\\s*(.+)$', 'mi').exec(b.SISTEMA || '') || [])[1] || '').replace(/^["«]|["»]$/g, '').trim();
+        const diagrama = parseDiagram(b.DIAGRAMA);
+        if (!diagrama || systemNodes(sys, diagrama.mermaid).length < 2) throw new Error('Claude ha respondido con un formato que no entiendo. Vuelve a intentarlo.');
+        await AS.systemPut(sys, { nombre: field('nombre'), resumen: field('resumen'), diagrama, modelo: AS.state.model });
+        return sys.card;
+      })
+      .finally(() => {
+        sysFlight.delete(sys.key);
+        ai.working.cards--;
+        ai.changed();
+      });
+    sysFlight.set(sys.key, promise);
+    return promise;
+  };
+  ai.isMakingSystem = (sys) => sysFlight.has(sys.key);
 
   // ---------- asking ----------
 

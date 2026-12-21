@@ -115,6 +115,51 @@ OUT | Nunca sobrescribe: si el archivo existe, crea otro con sufijo.
 <<<FIN>>>"""
 
 
+def system():
+    refs = re.findall(r"^=== \[(K\d+)\] (\S+)", prompt, re.M)
+    has_task = "TAREA PROGRAMADA QUE LO PONE EN MARCHA" in prompt
+    lines = ["flowchart LR"]
+    if has_task:
+        lines.append('  T["Tarea programada"]:::tarea')
+    lines.append('  IN["Material de entrada"]:::io')
+    half = max(1, (len(refs) + 1) // 2)
+    lines.append('  subgraph F1["Fase 1 · Preparar"]')
+    for ref, name in refs[:half]:
+        lines.append(f'    {ref}["{title(name)}"]:::f1')
+    lines.append("  end")
+    if refs[half:]:
+        lines.append('  subgraph F2["Fase 2 · Entregar"]')
+        for ref, name in refs[half:]:
+            lines.append(f'    {ref}["{title(name)}"]:::f2')
+        lines.append("  end")
+    lines.append('  OUT["Resultado archivado"]:::io')
+    first = refs[0][0]
+    if has_task:
+        lines.append(f"  T --> {first}")
+    lines.append(f"  IN --> {first}")
+    for (a, _), (b, _) in zip(refs, refs[1:]):
+        lines.append(f'  {a} -->|"pasa el resultado"| {b}')
+    lines.append(f"  {refs[-1][0]} --> OUT")
+    code = "\n".join(lines)
+    legend = ("tarea | Tarea programada\n" if has_task else "") + "f1 | Fase 1 · Preparar\n" + ("f2 | Fase 2 · Entregar\n" if refs[half:] else "") + "io | Lo que entra y lo que sale"
+    return f"""<<<SISTEMA>>>
+nombre: Sistema de {title(refs[0][1]).lower()}
+resumen: Encadena {len(refs)} skills para llevar el material de entrada hasta el resultado archivado, sin llamar a Claude de verdad.
+
+<<<DIAGRAMA>>>
+tipo: flowchart
+titulo: Cómo se reparten el trabajo {len(refs)} skills
+```mermaid
+{code}
+```
+leyenda:
+{legend}
+notas:
+{first} | Es el que arranca la cadena; los demás trabajan sobre lo que él deja.
+{refs[-1][0]} | Se puede usar suelto cuando el material ya está preparado.
+<<<FIN>>>"""
+
+
 def answer():
     question = (re.search(r"«(.+?)»", prompt) or [None, ""])[1].lower()
     words = [w for w in re.findall(r"[a-záéíóúñ]{4,}", question) if w not in ("skills", "tengo", "para", "sobre", "estoy", "como", "cómo")]
@@ -136,6 +181,13 @@ if os.environ.get("FAKE_CLAUDE_FAIL") == "login":
     text, is_error = "Failed to authenticate: this login reached its time limit. Run `claude auth login` to sign in again", True
 elif "ref | título | superficie | resumen" in prompt:
     text, is_error = summaries(), False
+elif "<<<CATEGORIAS>>>" in prompt:
+    cats = [c.strip() for c in (re.search(r"ya existen \(.*?\): (.*)", prompt) or [None, ""])[1].split(",") if c.strip()]
+    rows = re.findall(r"^\[(S\d+)\] (\S+)", prompt, re.M)
+    text = "\n".join(f"{ref} | {'youtube-y-video' if re.search('video|heygen|hyperframes|recut|media', name) and 'youtube-y-video' in cats else (cats[len(name) % len(cats)] if cats else 'general')}" for ref, name in rows)
+    is_error = False
+elif "<<<SISTEMA>>>" in prompt:
+    text, is_error = system(), False
 elif "<<<DESCRIPCION>>>" in prompt:
     text, is_error = card(), False
 elif "<<<RESPUESTA>>>" in prompt:
