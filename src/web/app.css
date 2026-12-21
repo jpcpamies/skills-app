@@ -114,12 +114,14 @@ code { font: 12.5px/1.4 ui-monospace, 'SF Mono', Menlo, monospace; }
 
 /* ---------- home: chips and list ---------- */
 
-.scroll { flex: 1; min-height: 0; overflow-y: auto; margin-top: 14px; }
+/* Positioned, so that where each category sits is measured from the top of the list and not from the top of the window. */
+.scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; margin-top: 14px; }
 .chips { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 8px var(--pad) 10px; background: rgba(255, 255, 255, 0.94); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid transparent; }
 .chips::-webkit-scrollbar { display: none; }
 .chips.stuck { border-bottom-color: var(--line); }
-.chip { height: 34px; padding: 0 15px; border-radius: 999px; background: #f1f1f1; color: #222; display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; white-space: nowrap; flex: none; transition: background 0.12s; }
+.chip { height: 34px; padding: 0 15px; border-radius: 999px; background: #f1f1f1; color: #222; display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; white-space: nowrap; flex: none; transition: background 0.18s ease, color 0.18s ease; }
 .chip:hover { background: #e7e7e7; }
+.chip.on:hover { background: #0d0d0d; }
 .chip.on { background: #0d0d0d; color: #fff; }
 .chip-n { font-size: 12px; opacity: 0.55; font-variant-numeric: tabular-nums; }
 
@@ -127,6 +129,9 @@ code { font: 12.5px/1.4 ui-monospace, 'SF Mono', Menlo, monospace; }
 .lsec { margin-bottom: 22px; }
 .sec-head { display: flex; align-items: baseline; gap: 9px; padding: 14px 12px 6px; }
 .sec-name { font-size: 18px; font-weight: 600; letter-spacing: -0.015em; }
+/* The category just asked for says «here» for a moment. */
+.sec-name.arrived { animation: arrived 1.1s ease-out; }
+@keyframes arrived { 0% { color: var(--accent); } 100% { color: inherit; } }
 .sec-count { color: var(--faint); font-size: 13px; font-variant-numeric: tabular-nums; }
 .sec-note { margin: 0 12px 8px; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 18px; }

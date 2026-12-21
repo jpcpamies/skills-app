@@ -38,6 +38,7 @@
       spellcheck: false,
       oninput: () => {
         home.query = input.value;
+        release();
         if (home.answer && home.answer.question !== input.value.trim()) dropAnswer();
         syncSearchButtons();
         renderListSoon();
@@ -57,6 +58,11 @@
     chipsEl = h('div.chips');
     contentEl = h('div.content');
     scrollEl = h('div.scroll', { onscroll: spy }, chipsEl, contentEl);
+    // The person takes the wheel: the glide stops and the chips follow what is on screen again.
+    for (const type of ['wheel', 'touchstart']) scrollEl.addEventListener(type, release, { passive: true });
+    scrollEl.addEventListener('mousedown', (e) => e.target === scrollEl && release());
+    document.addEventListener('keydown', (e) => /^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(e.key) && release());
+    new ResizeObserver(() => { fit(); spy(); }).observe(scrollEl);
 
     root.replaceChildren(
       h(
@@ -82,6 +88,7 @@
   }
 
   function clearSearch() {
+    release();
     input.value = '';
     home.query = '';
     dropAnswer();
@@ -114,6 +121,7 @@
             AS.state.filter = id;
             AS.saveState();
             AS.rebuildCategories();
+            release();
             home.render();
             scrollEl.scrollTop = 0;
           },
@@ -149,45 +157,110 @@
 
   // ---------- chips ----------
 
+  // The chips are kept as they are while the categories do not change: drawn again on every
+  // refresh they would blink, and the list is refreshed often while Claude writes.
   function renderChips(categories) {
     if (home.answer || !categories.length) {
       chipsEl.classList.add('hidden');
       return;
     }
     chipsEl.classList.remove('hidden');
+    const sig = categories.map((c) => c.id + '\u0001' + c.label + '\u0001' + c.skills.length).join('\u0002');
+    if (sig === chipsSig) return;
+    chipsSig = sig;
+    marked = null;
     chipsEl.replaceChildren(
-      h('button.chip.on', { 'data-cat': '', onclick: () => scrollEl.scrollTo({ top: 0, behavior: 'smooth' }) }, 'Todas'),
-      ...categories.map((c) =>
-        h('button.chip', { 'data-cat': c.id, onclick: () => jump(c.id) }, c.label, h('span.chip-n', c.skills.length)),
-      ),
+      h('button.chip', { 'data-cat': '', onclick: () => jump('') }, 'Todas'),
+      ...categories.map((c) => h('button.chip', { 'data-cat': c.id, onclick: () => jump(c.id) }, c.label, h('span.chip-n', c.skills.length))),
     );
   }
 
+  // ---------- moving between categories ----------
+
+  let chipsSig = '';
+  let marked = null; // the chip shown as current
+  let held = null; // the category just asked for: its chip stays on until the person scrolls
+  let glide = null; // the move in progress
+
+  const sectionOf = (id) => (id ? contentEl.querySelector(`[data-section="${CSS.escape(id)}"]`) : null);
+  /** Where the list has to be for a category to sit right under the chips. */
+  function topOf(id) {
+    if (!id) return 0;
+    const section = sectionOf(id);
+    return section ? Math.max(0, Math.min(section.offsetTop - chipsEl.offsetHeight - 4, scrollEl.scrollHeight - scrollEl.clientHeight)) : null;
+  }
+
+  /**
+   * Room below the last category so that any of them can reach the top: without it the last
+   * ones stop halfway and the chip of another category ends up marked.
+   */
+  function fit() {
+    const sections = contentEl.querySelectorAll('[data-section]');
+    const last = sections[sections.length - 1];
+    if (!last || home.answer) return void (contentEl.style.paddingBottom = '');
+    const end = contentEl.lastElementChild;
+    const tail = end.offsetTop + end.offsetHeight - last.offsetTop;
+    contentEl.style.paddingBottom = Math.max(60, Math.ceil(scrollEl.clientHeight - chipsEl.offsetHeight - 4 - tail)) + 'px';
+  }
+
+  /**
+   * Glides to a category. The app moves the list itself, frame by frame, towards where the
+   * category is right now: the list may be drawn again on the way and the move still arrives.
+   */
   function jump(id) {
-    const section = contentEl.querySelector(`[data-section="${CSS.escape(id)}"]`);
-    if (!section) return;
-    const top = () => section.offsetTop - chipsEl.offsetHeight - 6;
-    scrollEl.scrollTo({ top: top(), behavior: 'smooth' });
-    // The list is redrawn while Claude writes: a glide cut short still has to arrive.
-    clearTimeout(jump.timer);
-    jump.timer = setTimeout(() => section.isConnected && Math.abs(scrollEl.scrollTop - top()) > 4 && scrollEl.scrollTo({ top: top() }), 700);
+    if (topOf(id) == null) return;
+    held = id;
+    mark(id);
+    const from = scrollEl.scrollTop;
+    const ms = Math.min(560, 240 + Math.abs(topOf(id) - from) * 0.1);
+    const start = performance.now();
+    const move = (glide = { id });
+    const step = (now) => {
+      if (glide !== move) return;
+      const to = topOf(id);
+      if (to == null) return void (glide = null);
+      const t = Math.min(1, (now - start) / ms);
+      scrollEl.scrollTop = from + (to - from) * (1 - Math.pow(1 - t, 4));
+      if (t < 1) return requestAnimationFrame(step);
+      glide = null;
+      const name = id && sectionOf(id) && sectionOf(id).querySelector('.sec-name');
+      if (name) {
+        name.classList.remove('arrived');
+        void name.offsetWidth;
+        name.classList.add('arrived');
+      }
+    };
+    requestAnimationFrame(step);
+  }
+
+  function release() {
+    glide = null;
+    if (held == null) return;
+    held = null;
+    spy();
+  }
+
+  /** Turns one chip on and brings it into view inside the row of chips. */
+  function mark(current) {
+    if (current === marked) return;
+    marked = current;
+    for (const chip of chipsEl.children) {
+      const on = chip.dataset.cat === current;
+      chip.classList.toggle('on', on);
+      if (on) chipsEl.scrollTo({ left: chip.offsetLeft - (chipsEl.clientWidth - chip.offsetWidth) / 2, behavior: 'smooth' });
+    }
   }
 
   /** Marks the chip of the category on screen. */
   function spy() {
     if (chipsEl.classList.contains('hidden')) return;
+    chipsEl.classList.toggle('stuck', scrollEl.scrollTop > 4);
+    if (held != null) return mark(held);
     const line = scrollEl.scrollTop + chipsEl.offsetHeight + 24;
     let current = '';
     for (const section of contentEl.querySelectorAll('[data-section]')) if (section.offsetTop <= line) current = section.dataset.section;
-    if (scrollEl.scrollTop < 8) current = '';
-    for (const chip of chipsEl.children) {
-      const on = chip.dataset.cat === current;
-      if (chip.classList.contains('on') !== on) {
-        chip.classList.toggle('on', on);
-        if (on) chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      }
-    }
-    chipsEl.classList.toggle('stuck', scrollEl.scrollTop > 4);
+    if (scrollEl.scrollTop < 3) current = '';
+    mark(current);
   }
 
   // ---------- banners ----------
@@ -343,6 +416,8 @@
       if (AS.data.missing.length) out.push(h('p.sec-note', 'No encuentro estas carpetas: ' + AS.data.missing.join(', ')));
     }
     contentEl.replaceChildren(...out);
+    if (held && !sectionOf(held)) release();
+    fit();
     scrollEl.scrollTop = top;
     spy();
   }
@@ -354,6 +429,7 @@
     dropAnswer();
     const a = (home.answer = { question, text: '', skills: [], loading: true, error: '' });
     syncSearchButtons();
+    release();
     scrollEl.scrollTop = 0;
     renderList();
     const run = AS.ai.ask(question, {
