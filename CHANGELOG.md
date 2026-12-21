@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 0.1.3 — 2026-12-21
+
+- Categorías: al pulsar una, la lista se desliza hasta dejarla justo debajo de la barra, también las últimas; antes se pasaba de largo. La categoría elegida queda marcada y los botones ya no parpadean mientras Claude escribe.
+- Los skills sueltos en su carpeta, sin categoría (como las habilidades de Grokbot), se enseñan en la categoría que propone Claude, con una marca. Es solo cómo los ordena la app: tus carpetas no cambian.
+
 ## 0.1.2 — 2026-12-21
 
 - Al abrir la app ya instalada se expulsa sola la imagen de disco de la instalación: mientras seguía montada, el Mac enseñaba la app dos veces al buscarla.
