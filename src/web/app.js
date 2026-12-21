@@ -32,6 +32,7 @@
   app.summarize = async () => {
     if (!AS.ai.usable() || !AS.data.skills.length) return;
     if (AS.state.autoSummaries) await AS.ai.summarizeMissing();
+    if (AS.state.autoSummaries) await AS.ai.classifyLoose();
     app.prepare();
   };
 

@@ -520,14 +520,26 @@
     }
   };
 
+  /** A skill that sits loose in its folder, with no category folder above it. */
+  AS.isLoose = (s) => s.category === GENERAL && !s.unfiled;
+  /**
+   * The category a skill is listed under: its folder or, when it sits loose, the one Claude
+   * proposed. The proposal lives in the app's own notes: the user's folders are never changed.
+   */
+  AS.catOf = (s) => {
+    const proposed = AS.isLoose(s) && s.card && s.card.hash === s.hash && s.card.categoria;
+    return proposed ? { id: proposed, label: AS.catLabel(proposed), proposed: true } : { id: s.category, label: s.catLabel, proposed: false };
+  };
+
   /** Categories of the skills the current filter shows, in the order they are listed. */
   AS.rebuildCategories = () => {
     const collator = new Intl.Collator('es', { sensitivity: 'base' });
     const order = (c) => (c === UNFILED ? 3 : c === GENERAL ? 2 : 1);
     const map = new Map();
     for (const s of AS.visibleSkills()) {
-      if (!map.has(s.category)) map.set(s.category, { id: s.category, label: s.catLabel, skills: [] });
-      map.get(s.category).skills.push(s);
+      const cat = AS.catOf(s);
+      if (!map.has(cat.id)) map.set(cat.id, { id: cat.id, label: cat.label, skills: [] });
+      map.get(cat.id).skills.push(s);
     }
     AS.data.categories = [...map.values()].sort((a, b) => order(a.id) - order(b.id) || collator.compare(a.label, b.label));
     for (const c of AS.data.categories) c.skills.sort((a, b) => collator.compare(AS.titleOf(a), AS.titleOf(b)));

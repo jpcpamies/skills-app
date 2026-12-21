@@ -16,6 +16,7 @@
     if (surface === 'cowork' || surface === 'ambos') out.push(h('span.mark', { title: 'Claude Cowork' }, AS.icon('cowork', 16)));
     if (skill.tasks.length) out.push(h('span.mark.sched', { title: 'Programada: ' + skill.tasks.map((t) => t.task.name).join(', ') }, AS.icon('clock', 16)));
     for (const app of skill.apps) if (app !== 'claude') out.push(h('span.app-pill.' + app, AS.APPS[app].label));
+    if (AS.catOf(skill).proposed) out.unshift(h('span.mark', { title: 'Categoría propuesta por Claude. Tu carpeta no cambia.' }, AS.icon('spark', 15)));
     return out;
   }
 

@@ -204,10 +204,10 @@ Una línea por skill, en el mismo orden, sin encabezados ni nada más.`;
   }
 
   /** Proposes a category folder for each skill: {skillId: 'category'}. Existing categories first. */
-  ai.suggestCategories = async (skills, categories) => {
+  ai.suggestCategories = async (skills, categories, opts = {}) => {
     const list = skills.map((s, i) => `[${refOf(i)}] ${s.name} — ${AS.summaryOf(s) || s.desc.slice(0, 300) || 'sin descripción'}`).join('\n');
     const prompt = `<<<CATEGORIAS>>>
-Estos skills están instalados pero aún no están guardados en el repositorio de skills de la persona. Propón en qué carpeta de categoría guardar cada uno.
+${opts.loose ? 'Estos skills están sueltos en su carpeta, sin categoría. Propón en qué categoría enseñar cada uno; no se mueve ningún archivo.' : 'Estos skills están instalados pero aún no están guardados en el repositorio de skills de la persona. Propón en qué carpeta de categoría guardar cada uno.'}
 
 Categorías que ya existen (úsalas siempre que encajen): ${categories.join(', ') || 'ninguna todavía'}
 Solo si ninguna encaja, propone una nueva: minúsculas, sin tildes, palabras unidas con guiones, de 1 a 3 palabras.
@@ -217,7 +217,7 @@ ref | categoria
 
 SKILLS
 ${list}`;
-    const text = await ai.run(prompt, { priority: true }).promise;
+    const text = await ai.run(prompt, { priority: !opts.loose }).promise;
     const out = {};
     for (const line of text.split('\n')) {
       const parts = line.split('|').map((p) => p.trim());
@@ -227,6 +227,38 @@ ${list}`;
       if (skill && cat) out[skill.id] = categories.find((c) => c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === cat) || cat;
     }
     return out;
+  };
+
+  const sorted = new Set(); // asked once in this session
+
+  /**
+   * Skills that sit loose in their folder, with no category: Claude proposes one for each, so
+   * they are listed with the rest. Only the app remembers it; the folders stay as they are.
+   */
+  ai.classifyLoose = async () => {
+    if (ai.working.classify) return;
+    const pending = AS.data.skills.filter((s) => AS.isLoose(s) && !AS.catOf(s).proposed && !sorted.has(s.key));
+    if (!pending.length) return;
+    ai.working.classify = true;
+    try {
+      const known = [...new Set(AS.data.skills.map((s) => AS.catOf(s)).filter((c) => c.id !== 'General' && c.id !== AS.UNFILED).map((c) => c.id))].sort();
+      for (let i = 0; i < pending.length; i += 40) {
+        const batch = pending.slice(i, i + 40);
+        batch.forEach((s) => sorted.add(s.key));
+        const proposed = await ai.suggestCategories(batch, known, { loose: true });
+        for (const s of batch) {
+          if (!proposed[s.id] || /^(general|sin-clasificar)$/.test(proposed[s.id])) continue;
+          await AS.cachePut(s, { categoria: proposed[s.id] });
+          if (!known.includes(proposed[s.id])) known.push(proposed[s.id]);
+        }
+      }
+    } catch (e) {
+      console.warn('categories', e);
+    } finally {
+      ai.working.classify = false;
+      AS.rebuildCategories();
+      ai.changed();
+    }
   };
 
   /** Summaries for every skill that has none (or whose file changed). Safe to call again while it runs. */

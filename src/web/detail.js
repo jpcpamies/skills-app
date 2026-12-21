@@ -53,7 +53,7 @@
       AS.hoverCard(pill, () => taskCard(skill));
       out.push(pill);
     }
-    out.push(h('span.label-meta', skill.unfiled ? 'Sin archivar' : skill.catLabel, skill.kind === 'skill' ? [' · ', h('code', '/' + skill.name)] : null));
+    out.push(h('span.label-meta', skill.unfiled ? 'Sin archivar' : AS.catOf(skill).proposed ? h('span', { title: 'Categoría propuesta por Claude. Tu carpeta no cambia.' }, AS.catOf(skill).label + ' (propuesta)') : skill.catLabel, skill.kind === 'skill' ? [' · ', h('code', '/' + skill.name)] : null));
     return out;
   }
 

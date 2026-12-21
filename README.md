@@ -144,7 +144,7 @@ De esto se encarga [Sparkle](https://sparkle-project.org) (licencia MIT), que co
 1. **Elige tu repositorio de skills.** Es la carpeta donde quieres tenerlo todo. Puede estar vacía o tener ya tus skills (una carpeta por skill con su `SKILL.md`, dentro de carpetas de categoría).
 2. **Conecta Claude.** Si la app dice que falta iniciar sesión, pulsa **Iniciar sesión**: se abre tu navegador, entras con tu cuenta de Claude y la app sigue sola. La sesión la guarda Claude Code, no la app.
 3. **Abre el Espejo** (en la barra lateral) y guarda en tu repositorio lo que tengas instalado y te falte.
-4. **Añade ChatGPT y Grokbot** si los usas, en Ajustes › Carpetas. Para Grokbot vale una carpeta de documentos sueltos (`.md` o `.txt`): cada uno cuenta como una habilidad.
+4. **Añade ChatGPT y Grokbot** si los usas, en Ajustes › Carpetas. Para Grokbot vale una carpeta de documentos sueltos (`.md` o `.txt`): cada uno cuenta como una habilidad. Si están sueltos, sin carpetas de categoría, Claude propone una categoría para cada uno y la app los enseña ordenados; tus carpetas no cambian.
 
 Con la app abierta, Claude escribe en segundo plano el resumen y la ficha de cada skill y el dibujo de cada sistema. Todo queda guardado en tu Mac y solo se rehace si el skill cambia; si cierras la app a medias, sigue donde lo dejó.
 
