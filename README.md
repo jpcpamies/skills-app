@@ -77,11 +77,14 @@ Si tu carpeta ya está ordenada solo por categoría, la app la lee igual y sigue
 
 Archivador Skills no es un visor de carpetas: Claude lee cada skill y escribe lo que ves.
 
+- **Barra lateral.** Siempre a la vista: Skills, Sistemas de skills, Espejo, Sin archivar, tus categorías y, abajo, el estado de Claude y los Ajustes.
 - **Portada.** Un buscador, un filtro por aplicación (Claude, ChatGPT, Grokbot) y las categorías en una barra que se queda fija arriba. Cada skill lleva su título y una frase escrita por Claude que dice para qué sirve.
 - **Pregunta por uso.** Escribe «¿qué skills uso para los vídeos de YouTube?» y pulsa Intro. Claude responde y te enseña los skills agrupados por aplicación y por superficie (Claude Code, Claude Cowork).
-- **Ficha de cada skill**, con dos pestañas:
+- **Ficha de cada skill**, con tres pestañas:
   - **Descripción**: un README escrito por Claude (qué hace, cuándo usarlo, qué necesita, qué entrega).
   - **Cómo funciona el skill**: un diagrama elegido por Claude según el skill (flujo, secuencia, estados…), sobre una pizarra con notas que explican los pasos clave y una leyenda de colores. Se puede mover y ampliar; los botones −, + y «ajustar» están abajo a la derecha.
+  - **Sistemas de skills**: el sistema del que forma parte, dibujado en la misma pizarra. Cada skill del dibujo se puede pulsar para abrir su ficha y seguir el recorrido. Si pertenece a varios sistemas, primero ves una tarjeta por sistema.
+- **Sistemas de skills.** Un skill hace una sola cosa; un sistema son varios trabajando juntos. La app los detecta (una tarea programada y los skills que encadena, o skills que se nombran entre sí) y Claude les pone nombre y explica cómo se reparten el trabajo.
 - **Dónde se usa.** Bajo el nombre, la etiqueta de Claude Code, Claude Cowork o ambos. Si el skill forma parte de una tarea programada, aparece «Programada»: al pasar el ratón dice cuál y permite abrirla.
 
 ## Requisitos
@@ -127,6 +130,7 @@ Claude escribe los resúmenes al abrir la app y la ficha de cada skill la primer
 - **Reordenar lo que ya tienes.** La app no mueve los skills que ya están en tu carpeta: otras herramientas pueden depender de esas rutas.
 - **Abrir una tarea programada.** Claude no ofrece un enlace directo a una tarea concreta: la app abre Claude y te dice cuál buscar en «Programadas».
 - **Qué skill usa cada tarea** se deduce del texto de la tarea y de los skills que encadena; puede faltar alguno si no se nombra.
+- **Qué skills forman un sistema** se deduce de las tareas programadas y de qué skills nombra cada uno. Un skill nombrado de pasada puede colarse en un sistema; Claude lo deja fuera del dibujo cuando lo explica.
 - **Superficie (Code o Cowork).** La decide Claude al leer el skill; si no lo ha leído aún, la app se guía por dónde está instalado.
 
 ## Desarrollo

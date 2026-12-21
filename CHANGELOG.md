@@ -14,3 +14,5 @@
 - Repositorio organizado por plataforma, superficie y categoría; la organización solo por categoría se sigue leyendo.
 - Permiso de escritura: la app lo pide una vez antes de crear carpetas y se puede retirar en Ajustes.
 - Carpeta de habilidades de Grokbot: admite documentos sueltos.
+- Sistemas de skills: la app detecta los skills que trabajan juntos; tercera pestaña en la ficha con el diagrama del sistema y skills que abren su ficha al pulsarlos.
+- Barra lateral como la de TeleProm: Skills, Sistemas de skills, Espejo, Sin archivar, categorías, estado de Claude y Ajustes.
