@@ -7,6 +7,8 @@
 //   saved settings and the cache of generated cards (JSON in Application Support),
 //   folder picking, listing and reading the skill folders, copying a skill into the
 //   user's folder;
+// - updates: Sparkle (Contents/Frameworks) reads the feed named in Info.plist at launch and
+//   once a day, and installs a newer version when the user says so;
 // - Claude: the app never talks to Anthropic itself and never sees credentials. It runs
 //   the Claude Code command (`claude -p`) that the user has installed and signed in to,
 //   and streams its answer back to the web app.
@@ -17,6 +19,7 @@
 //   ARCHIVADOR_CLAUDE_BIN=/path/to/fake-claude   uses that executable instead of the real one.
 import AppKit
 import WebKit
+import Sparkle
 
 // MARK: - Paths and arguments
 
@@ -368,6 +371,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     /// What the build on disk is made of, as last seen. A newer one is taken in without closing the app.
     private var build: [String: String] = [:]
     private var buildSeen = ""
+    /// Sparkle: looks for a newer version, shows its own window and replaces the app. Off in snapshots and demos.
+    private var updater: SPUStandardUpdaterController?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         buildMenu()
@@ -411,6 +416,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         else {
             build = readBuild() ?? [:]
             Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.checkBuild() }
+            if ProcessInfo.processInfo.environment["ARCHIVADOR_HOME"] == nil {
+                // Sparkle checks once a day on its own (Info.plist); this adds a quiet check at every launch.
+                let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+                updater = controller
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { controller.updater.checkForUpdatesInBackground() }
+            }
         }
     }
 
@@ -562,6 +573,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             let info = Bundle.main.infoDictionary ?? [:]
             replyHandler(["version": info["CFBundleShortVersionString"] as? String ?? "", "statePath": stateURL.path, "cachePath": cacheDir.path, "home": dataHome], nil)
 
+        case "update.check":
+            // «Buscar actualizaciones» in Ajustes: Sparkle answers in its own window.
+            checkForUpdates()
+            replyHandler(updater != nil, nil)
+
         case "clipboard.write":
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(body["text"] as? String ?? "", forType: .string)
@@ -672,6 +688,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
         add("Archivador Skills", [
             item("Acerca de Archivador Skills", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            item("Buscar actualizaciones…", #selector(checkForUpdates)),
             .separator(),
             item("Ajustes…", #selector(openSettings), ","),
             .separator(),
@@ -708,6 +725,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc private func openSettings() { send(["type": "menu", "action": "settings"]) }
     @objc private func focusSearch() { send(["type": "menu", "action": "search"]) }
     @objc private func refresh() { send(["type": "menu", "action": "refresh"]) }
+    @objc private func checkForUpdates() { updater?.checkForUpdates(nil) }
 
     // MARK: Snapshot (development)
 
