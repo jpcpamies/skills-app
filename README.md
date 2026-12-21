@@ -135,7 +135,7 @@ En macOS 14 o anterior es más corto: clic derecho sobre Archivador Skills en Ap
 
 ### Actualizaciones
 
-La app busca una versión nueva al abrirse y una vez al día. Si la hay, enseña sus novedades y un botón **Instalar actualización**: la descarga, sustituye la app y la vuelve a abrir, sin perder ajustes ni fichas. También se puede pedir a mano en el menú **Archivador Skills › Buscar actualizaciones…** o en **Ajustes › Acerca de**.
+La app busca una versión nueva al abrirse y una vez al día. Si la hay, enseña sus novedades y un botón **Instalar actualización**: la descarga, sustituye la app y la vuelve a abrir, sin perder ajustes ni fichas. También se puede pedir a mano en el menú **Archivador Skills › Buscar actualizaciones…** o en **Ajustes › Acerca de**, donde un interruptor desactiva la búsqueda automática.
 
 De esto se encarga [Sparkle](https://sparkle-project.org) (licencia MIT), que comprueba la firma de cada versión antes de instalarla. Como la app no está firmada con un certificado de Apple, tras actualizar macOS puede volver a pedir permiso para leer tus carpetas.
 

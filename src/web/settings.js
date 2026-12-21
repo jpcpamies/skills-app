@@ -211,7 +211,12 @@
       h('h2', 'Acerca de'),
       h('p.set-intro', 'Archivador Skills te enseña qué skills tienes, por categorías y por aplicación, y te los explica con Claude.'),
       row('Versión', null, h('span.set-value', info.version || '—')),
-      row('Actualizaciones', 'La app busca una versión nueva al abrirse y una vez al día.', h('button.btn.small.outline', { onclick: () => AS.native.call('update.check') }, 'Buscar ahora')),
+      row(
+        'Buscar actualizaciones automáticas',
+        info.autoUpdate ? 'La app busca una versión nueva al abrirse y una vez al día.' : 'Desactivado: la app solo busca una versión nueva cuando tú lo pides.',
+        h('button.switch', { class: info.autoUpdate ? 'on' : '', onclick: async () => { await AS.native.call('update.auto', { on: !info.autoUpdate }).catch(() => {}); render(); } }, h('i')),
+      ),
+      row('Actualizaciones', null, h('button.btn.small.outline', { onclick: () => AS.native.call('update.check') }, 'Buscar ahora')),
       row('Ajustes', info.statePath, h('button.btn.small.outline', { onclick: () => AS.native.call('file.reveal', { path: info.statePath }) }, 'Mostrar')),
       row('Fichas generadas', info.cachePath, h('button.btn.small.outline', { onclick: () => AS.native.call('file.reveal', { path: info.cachePath }) }, 'Mostrar')),
       h('p.set-note', 'Las actualizaciones las hace Sparkle (licencia MIT). La app no es un producto de Anthropic ni está avalada por ella.'),

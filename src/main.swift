@@ -420,7 +420,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 // Sparkle checks once a day on its own (Info.plist); this adds a quiet check at every launch.
                 let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
                 updater = controller
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { controller.updater.checkForUpdatesInBackground() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if controller.updater.automaticallyChecksForUpdates { controller.updater.checkForUpdatesInBackground() } }
             }
         }
     }
@@ -571,7 +571,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         case "app.info":
             let info = Bundle.main.infoDictionary ?? [:]
-            replyHandler(["version": info["CFBundleShortVersionString"] as? String ?? "", "statePath": stateURL.path, "cachePath": cacheDir.path, "home": dataHome], nil)
+            replyHandler(["version": info["CFBundleShortVersionString"] as? String ?? "", "statePath": stateURL.path, "cachePath": cacheDir.path, "home": dataHome, "autoUpdate": updater?.updater.automaticallyChecksForUpdates ?? false, "canUpdate": updater != nil], nil)
+
+        case "update.auto":
+            // The switch in Ajustes: Sparkle keeps the choice (SUEnableAutomaticChecks in the user's defaults).
+            if let on = body["on"] as? Bool { updater?.updater.automaticallyChecksForUpdates = on }
+            replyHandler(updater?.updater.automaticallyChecksForUpdates ?? false, nil)
 
         case "update.check":
             // «Buscar actualizaciones» in Ajustes: Sparkle answers in its own window.

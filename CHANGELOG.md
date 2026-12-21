@@ -4,7 +4,7 @@
 
 - Primera versión: app nativa para Mac.
 - Se instala desde una imagen de disco: al abrirla, una ventana con la app, una flecha y la carpeta Aplicaciones; dentro van los pasos para el aviso de macOS de la primera vez.
-- Actualización con un clic: la app busca una versión nueva al abrirse y una vez al día, la descarga, se sustituye y se reabre sola; también desde el menú y desde Ajustes › Acerca de.
+- Actualización con un clic: la app busca una versión nueva al abrirse y una vez al día, la descarga, se sustituye y se reabre sola; también desde el menú y desde Ajustes › Acerca de, donde se puede desactivar la búsqueda automática.
 - Portada con buscador, filtro por aplicación (Claude, ChatGPT, Grokbot) y categorías en una barra fija.
 - Resumen de cada skill escrito por Claude (Sonnet 5.5), con la sesión de Claude Code del usuario.
 - Preguntas por uso: respuesta de Claude y skills agrupados por aplicación y superficie.
