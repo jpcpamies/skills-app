@@ -180,4 +180,8 @@ python3 scripts/dev.py --fake # la interfaz en el navegador, con un Claude simul
 - `scripts/fake-claude`: sustituto de `claude` para probar sin cuenta (`ARCHIVADOR_CLAUDE_BIN=scripts/fake-claude`).
 - `ARCHIVADOR_HOME=<carpeta>`: hace que la app lea lo instalado de esa carpeta en vez de tu carpeta de usuario, para demos y capturas con una biblioteca de ejemplo.
 
+## Licencia
+
+© 2026 Jordi Pàmies. Todos los derechos reservados. Puedes descargar y usar la app; ver [LICENSE](LICENSE).
+
 Archivador Skills no es un producto de Anthropic ni está avalado por ella. Las actualizaciones las hace [Sparkle](https://sparkle-project.org) (licencia MIT).
