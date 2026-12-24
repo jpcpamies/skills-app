@@ -97,7 +97,7 @@ Skills no es un visor de carpetas: Claude lee cada skill y escribe lo que ves.
   - **Sistemas de skills**: el sistema del que forma parte, contado igual: una tarjeta por skill, en el orden en que trabajan, con lo que aporta cada uno. Cada tarjeta se puede pulsar para abrir su ficha y seguir el recorrido. Si pertenece a varios sistemas, primero ves una tarjeta por sistema.
 
 <p align="center">
-  <img src="docs/capturas/diagrama.png" width="880" alt="Cómo funciona el skill: cuatro fases en tarjetas ilustradas">
+  <img src="docs/capturas/diagrama.png" width="880" alt="Cómo funciona el skill: cinco fases en tarjetas ilustradas">
 </p>
 
 - **Sistemas de skills.** Un skill hace una sola cosa; un sistema son varios trabajando juntos. La app los detecta (una tarea programada y los skills que encadena, o skills que se nombran entre sí) y Claude les pone nombre y explica cómo se reparten el trabajo.
