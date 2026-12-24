@@ -131,7 +131,7 @@
                   close();
                   AS.toast('Guardado en tu carpeta.');
                   detail.close();
-                  AS.app.rescan(false);
+                  AS.app.rescan();
                 } catch (e) {
                   AS.toast(e.message || String(e));
                 }

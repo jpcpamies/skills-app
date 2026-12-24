@@ -4,7 +4,7 @@
   const h = AS.h;
 
   const home = (AS.home = { query: '', answer: null, built: false });
-  let root, input, countEl, titleEl, statusEl, chipsEl, contentEl, scrollEl, segEl, clearBtn, askBtn;
+  let root, input, countEl, titleEl, statusEl, reloadBtn, chipsEl, contentEl, scrollEl, segEl, clearBtn, askBtn;
 
   // ---------- one skill row ----------
 
@@ -56,6 +56,7 @@
     titleEl = h('h1');
     countEl = h('span.count');
     statusEl = h('span.status');
+    reloadBtn = h('button.reload', { title: 'Vuelve a leer tus carpetas ahora mismo y te dice qué hay de nuevo (⌘R)', onclick: () => AS.app.reload() }, AS.icon('refresh', 15), 'Actualizar');
     chipsEl = h('div.chips');
     contentEl = h('div.content');
     scrollEl = h('div.scroll', { onscroll: spy }, chipsEl, contentEl);
@@ -74,6 +75,7 @@
           countEl,
           h('span.spacer'),
           statusEl,
+          reloadBtn,
         ),
         h('div.ask-row', h('label.search', AS.icon('search', 18), input, clearBtn, askBtn), segEl),
       ),
@@ -134,6 +136,8 @@
   }
 
   function renderStatus() {
+    reloadBtn.classList.toggle('hidden', !AS.hasFolders());
+    reloadBtn.classList.toggle('busy', !!AS.app.reloading);
     const w = AS.ai.working;
     if (AS.app.restartNeeded) {
       statusEl.replaceChildren(h('button.pill.busy', { title: 'Hay una versión nueva instalada. La app sigue funcionando; reiníciala cuando te venga bien.', onclick: () => AS.native.call('app.restart') }, AS.icon('refresh', 14), 'Versión nueva · Reiniciar'));

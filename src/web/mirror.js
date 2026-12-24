@@ -41,7 +41,7 @@
     const repo = AS.repoRoot();
 
     const banner = !repo
-      ? h('div.banner', AS.icon('folder', 18), h('div.banner-text', h('b', 'Aún no has elegido tu repositorio de skills.'), ' Es la carpeta donde quedará guardado todo.'), h('button.btn.small.primary', { onclick: async () => (await AS.settings.addFolder('claude')) && AS.app.rescan(false) }, 'Elegir carpeta…'))
+      ? h('div.banner', AS.icon('folder', 18), h('div.banner-text', h('b', 'Aún no has elegido tu repositorio de skills.'), ' Es la carpeta donde quedará guardado todo.'), h('button.btn.small.primary', { onclick: async () => (await AS.settings.addFolder('claude')) && AS.app.rescan() }, 'Elegir carpeta…'))
       : missing
         ? h(
             'div.banner',
@@ -155,7 +155,7 @@
         }
       }
       close();
-      await AS.app.rescan(false);
+      await AS.app.rescan();
       AS.toast(failed.length ? `${AS.plural(made, 'skill guardado', 'skills guardados')}. No se pudo con ${failed.length}: ${failed[0]}` : `${AS.plural(made, 'skill guardado', 'skills guardados')} en tu repositorio.`, failed.length ? 9000 : 4000);
     };
     close = AS.dialog(

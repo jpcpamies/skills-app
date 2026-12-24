@@ -81,6 +81,7 @@ Si tu carpeta ya está ordenada solo por categoría, la app la lee igual y sigue
 
 Skills no es un visor de carpetas: Claude lee cada skill y escribe lo que ves.
 
+- **Siempre al día.** La app vuelve a leer tus carpetas al abrirse, cada 5 minutos y al volver a ella. Si acabas de crear un skill, pulsa **Actualizar** (⌘R): lo busca al momento, te dice qué hay nuevo o cambiado y lo abres desde el aviso.
 - **Barra lateral.** Solo lo esencial: Skills, Sistemas de skills y Espejo. Las categorías se despliegan al pulsar su título y «Ajustes» guarda lo demás (tu cuenta de Claude, volver a leer las carpetas). Se pliega con el botón junto a los semáforos o con ⌥⌘S.
 - **Portada.** Un buscador, un filtro por aplicación (Claude, ChatGPT, Grokbot) y las categorías en una barra que se queda fija arriba. Cada skill lleva su título y una frase escrita por Claude que dice para qué sirve.
 

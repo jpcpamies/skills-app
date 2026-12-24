@@ -1,16 +1,19 @@
 // Skills web app · start-up and the few actions several views share.
 (function () {
   const AS = window.AS;
+  const h = AS.h;
 
   const app = (AS.app = {});
 
-  /** Reads the folders again and redraws. */
-  app.rescan = async (announce) => {
+  /** Reads the folders again and redraws. False when they could not be read. */
+  app.rescan = async () => {
     const openId = AS.detail.skill && AS.detail.skill.id;
     const tab = AS.detail.tab;
+    let read = true;
     try {
       await AS.scan();
     } catch (e) {
+      read = false;
       AS.toast('No se han podido leer las carpetas: ' + (e.message || e));
     }
     AS.home.render();
@@ -24,9 +27,62 @@
         AS.detail.refresh();
       } else AS.detail.close();
     }
-    if (announce) AS.toast(`${AS.plural(AS.data.skills.length, 'skill leído', 'skills leídos')}.`);
     app.summarize();
+    return read;
   };
+
+  /** What there was, to tell later what is new. */
+  const inventory = () => new Map(AS.data.skills.map((s) => [s.key, s.hash]));
+
+  /** Says what has changed since `before`; each new or changed skill can be opened from there. False if nothing. */
+  function announce(before) {
+    const now = inventory();
+    const fresh = AS.data.skills.filter((s) => !before.has(s.key));
+    const changed = AS.data.skills.filter((s) => before.has(s.key) && before.get(s.key) !== s.hash);
+    const gone = [...before.keys()].filter((k) => !now.has(k)).length;
+    const line = (list, one, many) =>
+      list.length
+        ? h(
+            'div',
+            AS.plural(list.length, one, many) + ': ',
+            list.slice(0, 3).map((s, i) => [i ? ', ' : '', h('button.toast-link', { title: 'Abrir', onclick: () => open(s.key) }, AS.titleOf(s))]),
+            list.length > 3 ? ` y ${list.length - 3} más` : '',
+          )
+        : null;
+    const open = (key) => {
+      const skill = AS.data.skills.find((s) => s.key === key);
+      document.querySelectorAll('.toast').forEach((t) => t.remove());
+      if (skill) AS.detail.open(skill);
+    };
+    const lines = [line(fresh, 'skill nuevo', 'skills nuevos'), line(changed, 'skill modificado', 'skills modificados'), gone ? h('div', AS.plural(gone, 'skill ya no está', 'skills ya no están')) : null];
+    if (!lines.some(Boolean)) return false;
+    AS.toast(lines, 9000);
+    return true;
+  }
+
+  /** The person asks: the folders are read right now, and the answer always says what was found. */
+  app.reload = async () => {
+    if (app.reloading || !AS.hasFolders()) return;
+    app.reloading = true;
+    AS.home.refreshStatus();
+    const before = inventory();
+    const started = Date.now();
+    try {
+      // A look already under way may have passed by before the last change: wait for it and look again.
+      while (app.checking || AS.data.scanning) await pause(80);
+      lastCheck = Date.now();
+      const read = await app.rescan();
+      await pause(500 - (Date.now() - started)); // long enough to see it happen
+      const n = AS.data.skills.length;
+      if (!read) return; // the failure is already on screen
+      if (!before.size) AS.toast(`${AS.plural(n, 'skill leído', 'skills leídos')}.`);
+      else if (!announce(before)) AS.toast(`Sin cambios: ${AS.plural(n, 'skill', 'skills')} al día.`);
+    } finally {
+      app.reloading = false;
+      AS.home.refreshStatus();
+    }
+  };
+  const pause = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
   /** Summaries in the background, when the account works and the user wants them. */
   app.summarize = async () => {
@@ -81,7 +137,7 @@
   };
 
   app.addFolder = async (appId) => {
-    if (await AS.settings.addFolder(appId)) await app.rescan(true);
+    if (await AS.settings.addFolder(appId)) await app.reload();
   };
 
   /**
@@ -177,7 +233,7 @@
     AS.native.on('menu', (m) => {
       if (m.action === 'settings') AS.settings.open();
       if (m.action === 'search') AS.home.focusSearch();
-      if (m.action === 'refresh') app.rescan(true);
+      if (m.action === 'refresh') app.reload();
     });
     // Back from the Terminal after signing in: try the account without being asked.
     AS.native.on('app-active', () => {
@@ -204,7 +260,7 @@
     });
 
     AS.ai.check().then(() => AS.home.render());
-    if (AS.hasFolders()) await app.rescan(false);
+    if (AS.hasFolders()) await app.rescan();
     else {
       AS.data.scanned = true;
       AS.home.render();
@@ -245,13 +301,15 @@
     app.checking = true;
     lastCheck = Date.now();
     const before = signature();
+    const had = inventory();
     const kept = Object.assign({}, AS.data);
     try {
       await AS.scan();
       if (signature() === before) Object.assign(AS.data, kept); // the same: keep what is on screen as it is
       else {
         Object.assign(AS.data, kept);
-        await app.rescan(false);
+        await app.rescan();
+        if (!app.reloading) announce(had);
       }
     } catch (e) {
       Object.assign(AS.data, kept);

@@ -35,7 +35,7 @@
     const s = AS.ai.status;
     AS.menu(anchor, [
       { label: CLAUDE[s] || 'Claude', icon: 'spark', onclick: () => (s === 'login' ? AS.app.login() : AS.settings.open('claude')) },
-      { label: 'Volver a leer las carpetas', icon: 'refresh', hint: '⌘R', onclick: () => AS.app.rescan(true) },
+      { label: 'Volver a leer las carpetas', icon: 'refresh', hint: '⌘R', onclick: () => AS.app.reload() },
       'sep',
       { label: 'Abrir ajustes…', icon: 'gear', hint: '⌘,', onclick: () => AS.settings.open() },
     ]);

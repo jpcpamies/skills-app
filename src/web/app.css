@@ -94,6 +94,10 @@ code { font: 12.5px/1.4 ui-monospace, 'SF Mono', Menlo, monospace; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; font-size: 12.5px; white-space: nowrap; }
 .pill.busy { background: var(--accent-soft); color: #4a3bd6; }
 .pill.busy .ic { animation: pulse 1.4s ease-in-out infinite; }
+.reload { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; color: #555; font-size: 13px; flex: none; }
+.reload:hover { background: var(--hover); color: #111; }
+.reload.busy { pointer-events: none; }
+.reload.busy .ic { animation: spin 0.8s linear infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
 .ask-row { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
@@ -287,6 +291,7 @@ code { font: 12.5px/1.4 ui-monospace, 'SF Mono', Menlo, monospace; }
 #overlays { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
 #overlays > * { pointer-events: auto; }
 .toast { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); max-width: 560px; padding: 11px 18px; border-radius: 14px; background: #1c1c1e; color: #fff; font-size: 13.5px; line-height: 1.4; box-shadow: var(--shadow); animation: toast-in 0.22s ease-out; z-index: 80; text-align: center; }
+.toast-link { color: #c9c2ff; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .toast.out { opacity: 0; transition: opacity 0.3s; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 

@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## Sin publicar
+
+- Botón **Actualizar** en la portada (también con ⌘R): vuelve a leer tus carpetas al momento y te dice qué skills son nuevos, cuáles han cambiado y cuántos ya no están. Desde el aviso se abre cada uno.
+- El mismo aviso sale cuando la app encuentra novedades por su cuenta: mira las carpetas cada 5 minutos y al volver a ella.
+
 ## 0.1.4 — 2026-12-24
 
 - La app pasa a llamarse **Skills** (antes, Archivador Skills). Al actualizar, la app cambia sola el nombre de su archivo en Aplicaciones y conserva tus ajustes y tus fichas. Si la instalas a mano, la copia con el nombre antiguo va a la Papelera.

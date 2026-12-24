@@ -55,7 +55,7 @@
                         AS.state.folders[app] = list.filter((p) => p !== path);
                         await AS.saveState();
                         render();
-                        AS.app.rescan(false);
+                        AS.app.rescan();
                       },
                     },
                     AS.icon('close', 15),
@@ -64,7 +64,7 @@
               ),
             )
           : null,
-        h('div.set-foot', h('button.btn.small.outline', { onclick: async () => (await settings.addFolder(app)) && (render(), AS.app.rescan(false)) }, AS.icon('plus', 15), 'Añadir carpeta…')),
+        h('div.set-foot', h('button.btn.small.outline', { onclick: async () => (await settings.addFolder(app)) && (render(), AS.app.rescan()) }, AS.icon('plus', 15), 'Añadir carpeta…')),
       ];
     };
     const exclude = h('input.field', {
@@ -74,7 +74,7 @@
       onchange: async () => {
         AS.state.exclude = exclude.value;
         await AS.saveState();
-        AS.app.rescan(false);
+        AS.app.rescan();
       },
     });
     return [
