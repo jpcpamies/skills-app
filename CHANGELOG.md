@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.1.4 — 2026-12-24
+
+- La app pasa a llamarse **Skills** (antes, Archivador Skills). Al actualizar, la app cambia sola el nombre de su archivo en Aplicaciones y conserva tus ajustes y tus fichas. Si la instalas a mano, la copia con el nombre antiguo va a la Papelera.
+
 ## 0.1.3 — 2026-12-21
 
 - Categorías: al pulsar una, la lista se desliza hasta dejarla justo debajo de la barra, también las últimas; antes se pasaba de largo. La categoría elegida queda marcada y los botones ya no parpadean mientras Claude escribe.
