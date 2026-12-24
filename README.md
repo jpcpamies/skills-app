@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/icon.png" width="160" alt="Icono de Archivador Skills">
+  <img src="docs/icon.png" width="160" alt="Icono de Skills">
 </p>
 
-<h1 align="center">Archivador Skills</h1>
+<h1 align="center">Skills</h1>
 
 <p align="center">
   Recupera el control de tus skills.<br>
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/capturas/portada.png" width="880" alt="Portada de Archivador Skills: la lista de skills por categorías, con el resumen que Claude escribe de cada uno">
+  <img src="docs/capturas/portada.png" width="880" alt="Portada de Skills: la lista de skills por categorías, con el resumen que Claude escribe de cada uno">
 </p>
 
 <p align="center"><sub>Las capturas de esta página usan una biblioteca de ejemplo.</sub></p>
@@ -25,7 +25,7 @@
 
 Los skills se pierden de vista enseguida. Instalas uno en Claude Code, otro en Claude Cowork, un tercero en Codex, y al cabo de unos meses ya no sabes cuáles tienes, dónde está cada uno ni qué hace. Es normal: cada plataforma los guarda en su propio sitio y ninguna te enseña el conjunto.
 
-Archivador Skills te devuelve ese control con una idea sencilla: **tu repositorio manda**. Tu repositorio es una carpeta de tu Mac (mejor si es un repositorio de Git) donde vive una copia de cada skill, ordenada por plataforma, superficie y categoría. La app compara esa carpeta con lo que cada plataforma tiene instalado, te enseña las diferencias y te propone guardar lo que falta.
+Skills te devuelve ese control con una idea sencilla: **tu repositorio manda**. Tu repositorio es una carpeta de tu Mac (mejor si es un repositorio de Git) donde vive una copia de cada skill, ordenada por plataforma, superficie y categoría. La app compara esa carpeta con lo que cada plataforma tiene instalado, te enseña las diferencias y te propone guardar lo que falta.
 
 Con todo en un sitio y bien ordenado puedes entender lo que tienes, ver qué skill depende de cuál y construir sistemas con IA más sólidos sobre una base que controlas.
 
@@ -79,7 +79,7 @@ Si tu carpeta ya está ordenada solo por categoría, la app la lee igual y sigue
 
 ## Y además, te los explica
 
-Archivador Skills no es un visor de carpetas: Claude lee cada skill y escribe lo que ves.
+Skills no es un visor de carpetas: Claude lee cada skill y escribe lo que ves.
 
 - **Barra lateral.** Solo lo esencial: Skills, Sistemas de skills y Espejo. Las categorías se despliegan al pulsar su título y «Ajustes» guarda lo demás (tu cuenta de Claude, volver a leer las carpetas). Se pliega con el botón junto a los semáforos o con ⌥⌘S.
 - **Portada.** Un buscador, un filtro por aplicación (Claude, ChatGPT, Grokbot) y las categorías en una barra que se queda fija arriba. Cada skill lleva su título y una frase escrita por Claude que dice para qué sirve.
@@ -115,10 +115,10 @@ Archivador Skills no es un visor de carpetas: Claude lee cada skill y escribe lo
 
 ## Instalación
 
-1. Descarga `Archivador-Skills-<versión>.dmg` desde [Releases](../../releases/latest).
-2. Ábrelo con doble clic: aparece una ventana con Archivador Skills, una flecha y la carpeta Aplicaciones.
-3. Arrastra **Archivador Skills** sobre **Aplicaciones**.
-4. Expulsa el disco «Archivador Skills» y abre la app desde Aplicaciones. La primera vez, macOS te avisará de que no puede verificarla (ver abajo).
+1. Descarga `Skills-<versión>.dmg` desde [Releases](../../releases/latest).
+2. Ábrelo con doble clic: aparece una ventana con Skills, una flecha y la carpeta Aplicaciones.
+3. Arrastra **Skills** sobre **Aplicaciones**.
+4. Expulsa el disco «Skills» y abre la app desde Aplicaciones. La primera vez, macOS te avisará de que no puede verificarla (ver abajo).
 
 ### Primera apertura: aviso de macOS
 
@@ -128,14 +128,14 @@ La app todavía no está firmada con un certificado de desarrollador de Apple, a
 
 1. Intenta abrirla y cierra el aviso con **Aceptar**. No pulses «Trasladar a la papelera»: eso borra la app recién instalada.
 2. Ve a **Ajustes del Sistema › Privacidad y seguridad**.
-3. Baja hasta el mensaje sobre «Archivador Skills» y pulsa **Abrir igualmente**.
+3. Baja hasta el mensaje sobre «Skills» y pulsa **Abrir igualmente**.
 4. Confirma con tu contraseña. A partir de ahí se abre con normalidad.
 
-En macOS 14 o anterior es más corto: clic derecho sobre Archivador Skills en Aplicaciones, **Abrir**, y otra vez **Abrir** en el aviso.
+En macOS 14 o anterior es más corto: clic derecho sobre Skills en Aplicaciones, **Abrir**, y otra vez **Abrir** en el aviso.
 
 ### Actualizaciones
 
-La app busca una versión nueva al abrirse y una vez al día. Si la hay, enseña sus novedades y un botón **Instalar actualización**: la descarga, sustituye la app y la vuelve a abrir, sin perder ajustes ni fichas. También se puede pedir a mano en el menú **Archivador Skills › Buscar actualizaciones…** o en **Ajustes › Acerca de**, donde un interruptor desactiva la búsqueda automática.
+La app busca una versión nueva al abrirse y una vez al día. Si la hay, enseña sus novedades y un botón **Instalar actualización**: la descarga, sustituye la app y la vuelve a abrir, sin perder ajustes ni fichas. También se puede pedir a mano en el menú **Skills › Buscar actualizaciones…** o en **Ajustes › Acerca de**, donde un interruptor desactiva la búsqueda automática.
 
 De esto se encarga [Sparkle](https://sparkle-project.org) (licencia MIT), que comprueba la firma de cada versión antes de instalarla. Como la app no está firmada con un certificado de Apple, tras actualizar macOS puede volver a pedir permiso para leer tus carpetas.
 
@@ -153,7 +153,7 @@ Con la app abierta, Claude escribe en segundo plano el resumen y la ficha de cad
 - La app **no pide ni guarda tu contraseña** y no tiene inicio de sesión propio: ejecuta el Claude Code que ya tienes, con tu sesión. El consumo cuenta en tu suscripción.
 - A Claude se le envía el texto de los skills que resume o explica y, con cada pregunta, el índice de tus skills y el contenido de los más relacionados. Nada más, y a nadie más.
 - Claude tiene la instrucción de no copiar en lo que escribe datos sensibles (NIF, IBAN, contraseñas, claves, teléfonos, correos).
-- Lo generado se guarda en tu Mac, en `~/Library/Application Support/Archivador Skills`.
+- Lo generado se guarda en tu Mac, en `~/Library/Application Support/Skills`.
 
 ## Límites conocidos
 
@@ -177,11 +177,11 @@ python3 scripts/dev.py --fake # la interfaz en el navegador, con un Claude simul
 - `src/main.swift`: la app nativa (ventana, menús, lectura de carpetas, llamada a `claude`).
 - `src/web/`: la interfaz (HTML, CSS y JavaScript sin dependencias); `drawings.js` guarda las ilustraciones de las tarjetas.
 - `scripts/sparkle.sh`: trae Sparkle a `vendor/` la primera vez (versión y huella fijadas); `scripts/appcast.py` escribe el aviso de versión nueva que leen las apps instaladas.
-- `scripts/fake-claude`: sustituto de `claude` para probar sin cuenta (`ARCHIVADOR_CLAUDE_BIN=scripts/fake-claude`).
-- `ARCHIVADOR_HOME=<carpeta>`: hace que la app lea lo instalado de esa carpeta en vez de tu carpeta de usuario, para demos y capturas con una biblioteca de ejemplo.
+- `scripts/fake-claude`: sustituto de `claude` para probar sin cuenta (`SKILLS_CLAUDE_BIN=scripts/fake-claude`).
+- `SKILLS_HOME=<carpeta>`: hace que la app lea lo instalado de esa carpeta en vez de tu carpeta de usuario, para demos y capturas con una biblioteca de ejemplo.
 
 ## Licencia
 
 © 2026 Jordi Pàmies. Todos los derechos reservados. Puedes descargar y usar la app; ver [LICENSE](LICENSE).
 
-Archivador Skills no es un producto de Anthropic ni está avalado por ella. Las actualizaciones las hace [Sparkle](https://sparkle-project.org) (licencia MIT).
+Skills no es un producto de Anthropic ni está avalado por ella. Las actualizaciones las hace [Sparkle](https://sparkle-project.org) (licencia MIT).

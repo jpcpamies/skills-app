@@ -1,4 +1,4 @@
-// Archivador Skills web app · the drawings on the cards of a diagram.
+// Skills web app · the drawings on the cards of a diagram.
 // A small library of flat illustrations in one style: navy shapes with a lighter facet on
 // the right, orange accents, no outlines. Claude picks one by name for each phase
 // (AS.drawings.list goes into its instructions); the app draws it.

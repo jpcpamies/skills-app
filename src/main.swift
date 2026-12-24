@@ -1,4 +1,4 @@
-// Archivador Skills — a filing cabinet for your AI skills.
+// Skills — every AI skill you have, in one place.
 //
 // The whole interface is a local web app (src/web) shown in a WKWebView. This file is
 // the native shell around it:
@@ -14,9 +14,9 @@
 //   and streams its answer back to the web app.
 //
 // Development helpers:
-//   ArchivadorSkills --snapshot out.png [--delay 2.5] [--eval "js"] [--state file.json] [--size 1240x820]
+//   Skills --snapshot out.png [--delay 2.5] [--eval "js"] [--state file.json] [--size 1240x820]
 // loads the app, optionally runs some JavaScript, prints window.__out, writes a PNG and quits.
-//   ARCHIVADOR_CLAUDE_BIN=/path/to/fake-claude   uses that executable instead of the real one.
+//   SKILLS_CLAUDE_BIN=/path/to/fake-claude   uses that executable instead of the real one.
 import AppKit
 import WebKit
 import Sparkle
@@ -27,7 +27,7 @@ let fm = FileManager.default
 let home = fm.homeDirectoryForCurrentUser.path
 /// Where «~» points when reading skills. Only differs from `home` for demos and tests, to show
 /// the app with a made-up library instead of the real one.
-let dataHome = ProcessInfo.processInfo.environment["ARCHIVADOR_HOME"] ?? home
+let dataHome = ProcessInfo.processInfo.environment["SKILLS_HOME"] ?? home
 
 func argument(_ name: String) -> String? {
     let args = CommandLine.arguments
@@ -35,9 +35,29 @@ func argument(_ name: String) -> String? {
     return args[i + 1]
 }
 
+/// The app was called «Archivador Skills» up to 0.1.3. What it left under that name is taken over.
+/// The bundle identifier is still the old one on purpose: it is how an installed copy recognises
+/// its update and how macOS knows it is the same app. Nobody sees it.
+let formerName = "Archivador Skills"
+
+/// Demos and tests bring their own library or settings: the user's own files are left alone.
+let isolated = argument("--snapshot") != nil || argument("--state") != nil || ProcessInfo.processInfo.environment["SKILLS_HOME"] != nil
+
 let supportDir: URL = {
-    let dir = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Archivador Skills")
+    let base = isolated ? fm.temporaryDirectory : fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    let dir = base.appendingPathComponent("Skills")
     try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    if !isolated {
+        // Settings and cards move over once, one by one; nothing already there is replaced.
+        let former = base.appendingPathComponent(formerName)
+        for name in (try? fm.contentsOfDirectory(atPath: former.path)) ?? [] {
+            let target = dir.appendingPathComponent(name)
+            if !fm.fileExists(atPath: target.path) { try? fm.moveItem(at: former.appendingPathComponent(name), to: target) }
+        }
+        if (try? fm.contentsOfDirectory(atPath: former.path))?.isEmpty == true { try? fm.removeItem(at: former) }
+        let defaults = UserDefaults.standard, frame = "NSWindow Frame Skills.main"
+        if defaults.object(forKey: frame) == nil, let old = defaults.object(forKey: "NSWindow Frame ArchivadorSkills.main") { defaults.set(old, forKey: frame) }
+    }
     return dir
 }()
 
@@ -174,7 +194,7 @@ let shellPath: String = {
 }()
 
 func locateClaude() -> String? {
-    if let forced = ProcessInfo.processInfo.environment["ARCHIVADOR_CLAUDE_BIN"], fm.isExecutableFile(atPath: forced) { return forced }
+    if let forced = ProcessInfo.processInfo.environment["SKILLS_CLAUDE_BIN"], fm.isExecutableFile(atPath: forced) { return forced }
     for dir in shellPath.split(separator: ":") {
         let candidate = String(dir) + "/claude"
         if fm.isExecutableFile(atPath: candidate) { return candidate }
@@ -407,19 +427,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     /// stays mounted macOS lists the copy inside it as a second app. Sparkle's own mounts are hidden.
     private func ejectInstallerDisk() {
         let own = Bundle.main.bundleURL.resolvingSymlinksInPath().path
-        let name = Bundle.main.bundleURL.lastPathComponent
         guard let id = Bundle.main.bundleIdentifier else { return }
         DispatchQueue.global(qos: .utility).async {
             let volumes = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeIsReadOnlyKey], options: [.skipHiddenVolumes]) ?? []
             for volume in volumes where volume.path.hasPrefix("/Volumes/") && !own.hasPrefix(volume.path + "/") {
                 guard (try? volume.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true,
-                      Bundle(url: volume.appendingPathComponent(name))?.bundleIdentifier == id else { continue }
+                      ["Skills.app", formerName + ".app"].contains(where: { Bundle(url: volume.appendingPathComponent($0))?.bundleIdentifier == id }) else { continue }
                 try? NSWorkspace.shared.unmountAndEjectDevice(at: volume)
             }
         }
     }
 
+    /// An update keeps the file name of the app it replaces, so the first start under the new name
+    /// renames the file and opens it again. Installed by hand, the new app lands beside the old
+    /// one: that copy goes to the Trash, or there would be two of them. True if it is starting again.
+    private func settleName() -> Bool {
+        guard !isolated, let id = Bundle.main.bundleIdentifier else { return false }
+        let own = Bundle.main.bundleURL
+        let new = own.deletingLastPathComponent().appendingPathComponent("Skills.app")
+        let former = own.deletingLastPathComponent().appendingPathComponent(formerName + ".app")
+        if own.lastPathComponent == former.lastPathComponent {
+            guard !fm.fileExists(atPath: new.path), (try? fm.moveItem(at: own, to: new)) != nil else { return false }
+            reopen(new.path)
+            return true
+        }
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: id).contains { $0.bundleURL?.lastPathComponent == former.lastPathComponent }
+        if own.lastPathComponent == new.lastPathComponent, !running, Bundle(url: former)?.bundleIdentifier == id { try? fm.trashItem(at: former, resultingItemURL: nil) }
+        return false
+    }
+
+    /// Closes the app and opens the copy at `path`.
+    private func reopen(_ path: String) {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/sh")
+        task.arguments = ["-c", "sleep 0.6; /usr/bin/open \"$0\"", path]
+        try? task.run()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { NSApp.terminate(nil) }
+    }
+
     func applicationDidFinishLaunching(_ n: Notification) {
+        if settleName() { return }
         buildMenu()
         ejectInstallerDisk()
 
@@ -444,7 +491,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
-        window.title = "Archivador Skills"
+        window.title = "Skills"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.minSize = NSSize(width: 860, height: 560)
@@ -465,7 +512,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         NotificationCenter.default.addObserver(forName: NSWindow.willEnterFullScreenNotification, object: window, queue: .main) { _ in strip.isHidden = true }
         NotificationCenter.default.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main) { _ in strip.isHidden = false }
         window.center()
-        if argument("--snapshot") == nil { window.setFrameAutosaveName("ArchivadorSkills.main") }
+        if argument("--snapshot") == nil { window.setFrameAutosaveName("Skills.main") }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
 
@@ -474,7 +521,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         else {
             build = readBuild() ?? [:]
             Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.checkBuild() }
-            if ProcessInfo.processInfo.environment["ARCHIVADOR_HOME"] == nil {
+            if ProcessInfo.processInfo.environment["SKILLS_HOME"] == nil {
                 // Sparkle checks once a day on its own (Info.plist); this adds a quiet check at every launch.
                 let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
                 updater = controller
@@ -674,7 +721,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 return
             }
             let script = supportDir.appendingPathComponent("Conectar con Claude.command")
-            let text = "#!/bin/zsh -il\nclear\necho 'Archivador Skills · inicio de sesión en Claude'\necho\nclaude auth login\necho\necho 'Listo. Ya puedes cerrar esta ventana y volver a Archivador Skills.'\n"
+            let text = "#!/bin/zsh -il\nclear\necho 'Skills · inicio de sesión en Claude'\necho\nclaude auth login\necho\necho 'Listo. Ya puedes cerrar esta ventana y volver a Skills.'\n"
             do {
                 try text.write(to: script, atomically: true, encoding: .utf8)
                 try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
@@ -705,12 +752,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         case "app.restart":
             // Asked for by the user, from the «new version» notice.
-            let task = Process()
-            task.executableURL = URL(fileURLWithPath: "/bin/sh")
-            task.arguments = ["-c", "sleep 0.6; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
-            try? task.run()
+            reopen(Bundle.main.bundlePath)
             replyHandler(true, nil)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { NSApp.terminate(nil) }
 
         case "claude.cancel":
             if let id = body["id"] as? String { runs[id]?.cancel() }
@@ -749,16 +792,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         func item(_ title: String, _ action: Selector?, _ key: String = "", _ mods: NSEvent.ModifierFlags = [.command]) -> NSMenuItem {
             let i = NSMenuItem(title: title, action: action, keyEquivalent: key); i.keyEquivalentModifierMask = mods; return i
         }
-        add("Archivador Skills", [
-            item("Acerca de Archivador Skills", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+        add("Skills", [
+            item("Acerca de Skills", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             item("Buscar actualizaciones…", #selector(checkForUpdates)),
             .separator(),
             item("Ajustes…", #selector(openSettings), ","),
             .separator(),
-            item("Ocultar Archivador Skills", #selector(NSApplication.hide(_:)), "h"),
+            item("Ocultar Skills", #selector(NSApplication.hide(_:)), "h"),
             item("Ocultar otros", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             .separator(),
-            item("Salir de Archivador Skills", #selector(NSApplication.terminate(_:)), "q"),
+            item("Salir de Skills", #selector(NSApplication.terminate(_:)), "q"),
         ])
         add("Archivo", [
             item("Buscar", #selector(focusSearch), "f"),

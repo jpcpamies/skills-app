@@ -1,4 +1,4 @@
-// Archivador Skills web app · systems: every group of skills that work together, in one page.
+// Skills web app · systems: every group of skills that work together, in one page.
 // A card opens the skill that leads the system, on its «Sistemas de skills» tab.
 (function () {
   const AS = window.AS;

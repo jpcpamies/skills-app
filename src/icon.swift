@@ -1,7 +1,7 @@
 // Builds the app icon as an .iconset:  swiftc icon.swift -o icon && ./icon AppIcon.iconset
 // Style (same family as Cafeína): white tile; main shape filled with a vertical
 // lilac → periwinkle → strong blue gradient, no shadow behind it; details in translucent white "glass".
-// Archivador Skills: the shape is a 2×2 building brick seen from one corner, so its top and
+// Skills: the shape is a 2×2 building brick seen from one corner, so its top and
 // two sides show; the glass details are the edges where its faces meet. No lettering.
 import AppKit
 

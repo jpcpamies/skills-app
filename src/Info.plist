@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>es</string>
 	<key>CFBundleDisplayName</key>
-	<string>Archivador Skills</string>
+	<string>Skills</string>
 	<key>CFBundleExecutable</key>
-	<string>ArchivadorSkills</string>
+	<string>Skills</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.jordipamies.archivador-skills</string>
 	<key>CFBundleName</key>
-	<string>Archivador Skills</string>
+	<string>Skills</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -29,17 +29,17 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Archivador Skills lee las carpetas donde guardas tus skills.</string>
+	<string>Skills lee las carpetas donde guardas tus skills.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Archivador Skills lee las carpetas donde guardas tus skills.</string>
+	<string>Skills lee las carpetas donde guardas tus skills.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Archivador Skills lee las carpetas donde guardas tus skills.</string>
+	<string>Skills lee las carpetas donde guardas tus skills.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>Archivador Skills lee las carpetas donde guardas tus skills.</string>
+	<string>Skills lee las carpetas donde guardas tus skills.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
-	<string>Archivador Skills lee las carpetas donde guardas tus skills.</string>
+	<string>Skills lee las carpetas donde guardas tus skills.</string>
 	<key>SUFeedURL</key>
-	<string>https://github.com/jpcpamies/archivador-skills/releases/latest/download/appcast.xml</string>
+	<string>https://github.com/jpcpamies/skills-app/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>4XZLClIGqSN4mQQ6p2dmkhyjvr+GlIozRC1jNwz/uyo=</string>
 	<key>SUEnableAutomaticChecks</key>

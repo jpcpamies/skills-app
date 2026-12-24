@@ -94,7 +94,7 @@ for (i, x) in columns.enumerated() {
         box(x + 20, 325, 10, 10, radius: 3, fill: NSColor(white: 1, alpha: 0.9))
         text("Privacidad y seguridad", x + 36, 324, 116, size: 9.5, weight: .semibold, color: .white)
     default: // the line macOS adds, with its button ringed
-        text("Se bloqueó «Archivador Skills»", x + 12, 296, 150, size: 9.5, color: muted)
+        text("Se bloqueó «Skills»", x + 12, 296, 150, size: 9.5, color: muted)
         box(x + 44, 318, 110, 20, radius: 6, fill: soft)
         text("Abrir igualmente", x + 44, 322, 110, size: 9.5, weight: .semibold, center: true)
         box(x + 40, 314, 118, 28, radius: 9, stroke: accent, line: 1.5)

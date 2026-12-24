@@ -1,4 +1,4 @@
-// Archivador Skills web app · home: title, search, app filter, category chips and the skills.
+// Skills web app · home: title, search, app filter, category chips and the skills.
 (function () {
   const AS = window.AS;
   const h = AS.h;
@@ -272,7 +272,7 @@
       return h(
         'div.banner',
         AS.icon('spark', 18),
-        h('div.banner-text', h('b', 'Falta Claude Code en este Mac.'), ' Archivador Skills usa Claude con tu cuenta a través de Claude Code: instálalo e inicia sesión para tener resúmenes, descripciones, diagramas y respuestas.'),
+        h('div.banner-text', h('b', 'Falta Claude Code en este Mac.'), ' Skills usa Claude con tu cuenta a través de Claude Code: instálalo e inicia sesión para tener resúmenes, descripciones, diagramas y respuestas.'),
         h('button.btn.small.outline', { onclick: () => AS.native.call('url.open', { url: 'https://code.claude.com/docs/es/setup' }) }, 'Cómo instalarlo'),
         h('button.btn.small.primary', { onclick: () => AS.app.connect() }, 'Comprobar'),
       );

@@ -1,4 +1,4 @@
-// Archivador Skills web app · data: reads the folders and builds the list of skills.
+// Skills web app · data: reads the folders and builds the list of skills.
 //
 // A skill comes from one of three places:
 // - the user's own folders, one per app (Claude, ChatGPT, Grokbot), with categories as subfolders;
@@ -616,7 +616,7 @@
     AS.state.writeAllowed = AS.state.writeAllowed || [];
     if (AS.state.writeAllowed.includes(root)) return true;
     const ok = await AS.confirm(
-      '¿Dejas que Archivador Skills escriba en tu carpeta de skills?',
+      '¿Dejas que Skills escriba en tu carpeta de skills?',
       `Para guardar en tu repositorio los skills que tienes instalados, la app necesita crear carpetas en ${root}. Solo crea carpetas nuevas con la copia de cada skill: no borra, no mueve y no sobrescribe nada. Puedes retirar el permiso en Ajustes › Carpetas.`,
       'Permitir',
     );

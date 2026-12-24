@@ -1,4 +1,4 @@
-// Archivador Skills web app · the diagram board.
+// Skills web app · the diagram board.
 // A diagram is a handful of phases, told as illustrated cards in a row: a flat drawing (see
 // drawings.js), a name and one plain sentence each, joined by arrows. More than four go in
 // two rows. The board can be dragged and zoomed.

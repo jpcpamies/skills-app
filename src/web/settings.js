@@ -1,4 +1,4 @@
-// Archivador Skills web app · settings: folders, Claude, generated cards, about.
+// Skills web app · settings: folders, Claude, generated cards, about.
 (function () {
   const AS = window.AS;
   const h = AS.h;
@@ -102,7 +102,7 @@
           : h('button.btn.small.outline', { class: AS.repoRoot() ? '' : 'disabled', onclick: async () => { await AS.allowWrite(); render(); } }, 'Conceder'),
       ),
       h('h4', 'Carpetas que no se leen'),
-      h('p.set-note', 'Nombres de carpeta separados por comas: lo que haya dentro no aparece en el archivador.'),
+      h('p.set-note', 'Nombres de carpeta separados por comas: lo que haya dentro no aparece en la app.'),
       exclude,
     ];
   }
@@ -142,7 +142,7 @@
     );
     return [
       h('h2', 'Claude'),
-      h('p.set-intro', 'Archivador Skills no guarda tu contraseña ni habla con Anthropic por su cuenta: usa Claude Code, que ya tienes instalado, con la sesión de tu suscripción de Claude.'),
+      h('p.set-intro', 'Skills no guarda tu contraseña ni habla con Anthropic por su cuenta: usa Claude Code, que ya tienes instalado, con la sesión de tu suscripción de Claude.'),
       row('Estado', texts[ai.status] || ai.message(ai.status, ai.detail), h('span.state-dot', { class: good ? 'good' : ai.status === 'unknown' ? '' : 'bad' })),
       row('Cuenta', 'Se abre tu navegador para que entres con tu cuenta de Claude. La sesión la guarda Claude Code, no esta app.', [h('button.btn.small.outline', { onclick: () => AS.app.login() }, 'Iniciar sesión'), testBtn]),
       row('Modelo', 'El que escribe los resúmenes, las fichas y las respuestas.', select),
@@ -209,7 +209,7 @@
   function aboutPane(info) {
     return [
       h('h2', 'Acerca de'),
-      h('p.set-intro', 'Archivador Skills te enseña qué skills tienes, por categorías y por aplicación, y te los explica con Claude.'),
+      h('p.set-intro', 'Skills te enseña qué skills tienes, por categorías y por aplicación, y te los explica con Claude.'),
       row('Versión', null, h('span.set-value', info.version || '—')),
       row(
         'Buscar actualizaciones automáticas',

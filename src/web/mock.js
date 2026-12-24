@@ -1,4 +1,4 @@
-// Archivador Skills web app · development stand-in for the native shell.
+// Skills web app · development stand-in for the native shell.
 // Only used when the page is opened in a normal browser (no `webkit.messageHandlers.native`):
 //   python3 scripts/dev.py            → http://localhost:8766/
 // The dev server answers the same commands as the Swift shell (see scripts/dev.py).

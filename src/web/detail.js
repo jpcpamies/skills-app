@@ -1,4 +1,4 @@
-// Archivador Skills web app · detail: one skill, with its description, its diagram and
+// Skills web app · detail: one skill, with its description, its diagram and
 // the systems of skills it belongs to.
 (function () {
   const AS = window.AS;
@@ -352,7 +352,7 @@
     root.replaceChildren(
       h(
         'div.d-top',
-        h('button.backlink', { onclick: () => detail.close() }, AS.icon('back', 17), 'Archivador'),
+        h('button.backlink', { onclick: () => detail.close() }, AS.icon('back', 17), 'Skills'),
         h(
           'div.d-head',
           h('span.tile.big', AS.cube(40)),

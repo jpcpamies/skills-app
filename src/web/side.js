@@ -1,4 +1,4 @@
-// Archivador Skills web app · the sidebar.
+// Skills web app · the sidebar.
 // At the left of every view, with as little as it can: where you are (skills, systems, mirror),
 // the categories folded away, and one button for Claude, the folders and the settings.
 (function () {
@@ -56,10 +56,10 @@
     const settings = h('button.side-item', { title: 'Claude, carpetas y ajustes', onclick: () => settingsMenu(settings) }, AS.icon('gear'), h('span.side-label', 'Ajustes'), warn);
     el.replaceChildren(
       h('div.side-top'),
-      h('div.brand', AS.cube(24), 'Archivador Skills'),
+      h('div.brand', AS.cube(24), 'Skills'),
       h(
         'div.side-scroll',
-        item(AS.icon('grid'), 'Skills', null, here === 'home', () => go('home')),
+        item(AS.icon('grid'), 'Todos los skills', null, here === 'home', () => go('home')),
         item(AS.icon('link'), 'Sistemas de skills', null, here === 'systems', () => go('systems'), 'Los skills que trabajan juntos'),
         item(AS.icon('mirror'), 'Espejo', null, here === 'mirror' || here === 'unfiled', () => go('mirror'), 'Lo instalado en cada plataforma frente a lo guardado en tu repositorio'),
         categories.length

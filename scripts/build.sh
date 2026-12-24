@@ -1,18 +1,18 @@
 #!/bin/bash
-# Development build: compiles Archivador Skills.app for this Mac and installs it in /Applications.
+# Development build: compiles Skills.app for this Mac and installs it in /Applications.
 # For a downloadable build, use scripts/release.sh.
 # Usage: scripts/build.sh [--no-install]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # The folder ends in .noindex so Spotlight and the Apps launcher never list this copy next to the installed one.
-APP="build.noindex/Archivador Skills.app"
+APP="build.noindex/Skills.app"
 rm -rf build build.noindex && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # Sparkle (updates) is linked from Contents/Frameworks; scripts/sparkle.sh fetches it once.
 SPARKLE=$(scripts/sparkle.sh)
 swiftc -swift-version 5 -O -F "$SPARKLE" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
-  src/main.swift -o "$APP/Contents/MacOS/ArchivadorSkills"
+  src/main.swift -o "$APP/Contents/MacOS/Skills"
 cp src/Info.plist "$APP/Contents/"
 mkdir "$APP/Contents/Frameworks"
 ditto "$SPARKLE/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
@@ -58,8 +58,8 @@ if [ "${1:-}" = "--no-install" ]; then
   echo "Built: $APP"
   exit 0
 fi
-rm -rf "/Applications/Archivador Skills.app"
+rm -rf "/Applications/Skills.app"
 cp -R "$APP" /Applications/
-touch "/Applications/Archivador Skills.app"
-"$LSREGISTER" -f "/Applications/Archivador Skills.app"
-echo "Installed: /Applications/Archivador Skills.app"
+touch "/Applications/Skills.app"
+"$LSREGISTER" -f "/Applications/Skills.app"
+echo "Installed: /Applications/Skills.app"

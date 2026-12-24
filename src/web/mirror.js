@@ -1,4 +1,4 @@
-// Archivador Skills web app · the mirror.
+// Skills web app · the mirror.
 // What each platform has installed against what the user's repository holds, and the proposal to
 // create in the repository the record of every installed skill that is missing from it.
 (function () {
@@ -54,7 +54,7 @@
     root().replaceChildren(
       h(
         'div.d-top.m-top',
-        h('button.backlink', { onclick: () => mirror.close() }, AS.icon('back', 16), 'Archivador'),
+        h('button.backlink', { onclick: () => mirror.close() }, AS.icon('back', 16), 'Skills'),
         h('div.m-head', h('h1', 'Espejo'), h('p', 'Cada fila es un skill. «Tu repositorio» es tu carpeta de skills; las demás columnas dicen en qué aplicación está instalado.'), repo ? h('p.dialog-path', AS.shortPath(repo), ' · organizado ', AS.repoLayout() === 'plataforma' ? 'por plataforma, superficie y categoría' : 'por categoría') : null),
         h(
           'div.seg.m-seg',

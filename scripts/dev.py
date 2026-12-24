@@ -39,7 +39,7 @@ ARGS = parser.parse_args()
 DATA = Path(ARGS.data)
 (DATA / "fichas").mkdir(parents=True, exist_ok=True)
 STATE = DATA / "ajustes.json"
-CLAUDE = str(ROOT / "scripts" / "fake-claude") if ARGS.fake else (os.environ.get("ARCHIVADOR_CLAUDE_BIN") or shutil.which("claude"))
+CLAUDE = str(ROOT / "scripts" / "fake-claude") if ARGS.fake else (os.environ.get("SKILLS_CLAUDE_BIN") or shutil.which("claude"))
 
 
 def expand(path):
@@ -133,7 +133,7 @@ def handle(cmd, a):
         return True
     if cmd == "folder.pick":
         # No file dialog in a browser: the folder to "pick" comes from the environment.
-        return os.environ.get("ARCHIVADOR_DEV_FOLDER_" + ("GROKBOT" if "Grokbot" in a.get("message", "") else "CHATGPT" if "ChatGPT" in a.get("message", "") else "CLAUDE"))
+        return os.environ.get("SKILLS_DEV_FOLDER_" + ("GROKBOT" if "Grokbot" in a.get("message", "") else "CHATGPT" if "ChatGPT" in a.get("message", "") else "CLAUDE"))
     if cmd == "fs.tree":
         if not readable(a["root"]):
             raise ValueError("Carpeta fuera de las que has añadido.")
@@ -152,8 +152,8 @@ def handle(cmd, a):
         allowed = json.loads(STATE.read_text()).get("writeAllowed", []) if STATE.exists() else []
         if not readable(a["from"]) or not any(dst.startswith(os.path.normpath(expand(r)) + "/") for r in allowed):
             raise ValueError("No has dado permiso para escribir en esa carpeta.")
-        if os.environ.get("ARCHIVADOR_DEV_WRITE_ROOT"):  # tests: never touch the real repository
-            dst = os.environ["ARCHIVADOR_DEV_WRITE_ROOT"] + dst
+        if os.environ.get("SKILLS_DEV_WRITE_ROOT"):  # tests: never touch the real repository
+            dst = os.environ["SKILLS_DEV_WRITE_ROOT"] + dst
         if os.path.exists(dst):
             raise ValueError("Ya existe una carpeta con ese nombre en el destino.")
         shutil.copytree(src, dst, ignore=shutil.ignore_patterns(*SKIPPED, '.DS_Store'))
@@ -204,7 +204,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Archivador Skills (dev) → http://localhost:{ARGS.port}/   claude: {CLAUDE or 'no encontrado'}   datos: {DATA}", flush=True)
+    print(f"Skills (dev) → http://localhost:{ARGS.port}/   claude: {CLAUDE or 'no encontrado'}   datos: {DATA}", flush=True)
     try:
         ThreadingHTTPServer(("127.0.0.1", ARGS.port), Handler).serve_forever()
     except KeyboardInterrupt:

@@ -26,7 +26,7 @@ if not re.fullmatch(r'sparkle:edSignature="[A-Za-z0-9+/=]+" length="\d+"', signa
 print("""<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>Archivador Skills</title>
+    <title>Skills</title>
     <item>
       <title>{v}</title>
       <pubDate>{date}</pubDate>

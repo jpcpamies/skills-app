@@ -1,4 +1,4 @@
-// Archivador Skills web app · core: native bridge, saved settings and small helpers.
+// Skills web app · core: native bridge, saved settings and small helpers.
 // Everything hangs from the global `AS`.
 (function () {
   const AS = (window.AS = {});

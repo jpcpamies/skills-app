@@ -1,6 +1,6 @@
 #!/bin/bash
-# Release build: universal (Apple silicon + Intel) Archivador Skills.app, ad hoc signed,
-# packed into dist/Archivador-Skills-<version>.dmg ready to attach to a GitHub Release.
+# Release build: universal (Apple silicon + Intel) Skills.app, ad hoc signed,
+# packed into dist/Skills-<version>.dmg ready to attach to a GitHub Release.
 # The disk image opens a Finder window with the app, the Applications folder
 # and an arrow: installing is dragging one onto the other.
 # Next to it, dist/appcast.xml: the feed an installed app reads to update itself (Sparkle).
@@ -17,9 +17,9 @@ if [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" src/Info.plist)" != 
   exit 1
 fi
 # The staging folder ends in .noindex so Spotlight and Launchpad never list this copy
-# as a second Archivador Skills; it is unregistered and deleted once the disk image exists.
-APP="dist/stage.noindex/Archivador Skills.app"
-DMG="dist/Archivador-Skills-$VERSION.dmg"
+# as a second Skills; it is unregistered and deleted once the disk image exists.
+APP="dist/stage.noindex/Skills.app"
+DMG="dist/Skills-$VERSION.dmg"
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 rm -rf dist && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
@@ -29,9 +29,9 @@ trap 'rm -rf "$TMP"' EXIT
 SPARKLE=$(scripts/sparkle.sh)
 for arch in arm64 x86_64; do
   swiftc -swift-version 5 -O -target "$arch-apple-macos$MIN_OS" -F "$SPARKLE" -framework Sparkle \
-    -Xlinker -rpath -Xlinker @executable_path/../Frameworks src/main.swift -o "$TMP/ArchivadorSkills-$arch"
+    -Xlinker -rpath -Xlinker @executable_path/../Frameworks src/main.swift -o "$TMP/Skills-$arch"
 done
-lipo -create "$TMP/ArchivadorSkills-arm64" "$TMP/ArchivadorSkills-x86_64" -output "$APP/Contents/MacOS/ArchivadorSkills"
+lipo -create "$TMP/Skills-arm64" "$TMP/Skills-x86_64" -output "$APP/Contents/MacOS/Skills"
 cp src/Info.plist "$APP/Contents/"
 mkdir "$APP/Contents/Frameworks"
 ditto "$SPARKLE/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
@@ -70,7 +70,7 @@ swiftc -swift-version 5 src/dmg-background.swift -o "$TMP/dmg-background"
 "$TMP/dmg-background" "$TMP/bg.png" 1
 "$TMP/dmg-background" "$TMP/bg@2x.png" 2
 tiffutil -cathidpicheck "$TMP/bg.png" "$TMP/bg@2x.png" -out "$TMP/background.tiff" 2>/dev/null
-"$VENV/bin/dmgbuild" -s scripts/dmg-settings.py -D app="$APP" -D guide="$TMP/Primeros pasos.html" -D background="$TMP/background.tiff" "Archivador Skills" "$DMG"
+"$VENV/bin/dmgbuild" -s scripts/dmg-settings.py -D app="$APP" -D guide="$TMP/Primeros pasos.html" -D background="$TMP/background.tiff" "Skills" "$DMG"
 
 "$LSREGISTER" -u "$PWD/$APP" >/dev/null 2>&1 || true
 rm -rf dist/stage.noindex
@@ -82,5 +82,5 @@ echo "Ready: $DMG"
 # half is SUPublicEDKey in Info.plist); the first time, macOS asks to let sign_update read it.
 SIGNATURE=$("$SPARKLE/bin/sign_update" "$DMG")
 python3 scripts/appcast.py "$VERSION" "$MIN_OS" \
-  "https://github.com/jpcpamies/archivador-skills/releases/download/v$VERSION/$(basename "$DMG")" "$SIGNATURE" > dist/appcast.xml
+  "https://github.com/jpcpamies/skills-app/releases/download/v$VERSION/$(basename "$DMG")" "$SIGNATURE" > dist/appcast.xml
 echo "Ready: dist/appcast.xml"

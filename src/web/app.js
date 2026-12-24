@@ -1,4 +1,4 @@
-// Archivador Skills web app · start-up and the few actions several views share.
+// Skills web app · start-up and the few actions several views share.
 (function () {
   const AS = window.AS;
 
