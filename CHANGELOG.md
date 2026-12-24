@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## Sin publicar
+## 0.1.5 — 2026-12-24
 
 - Botón **Actualizar** en la portada (también con ⌘R): vuelve a leer tus carpetas al momento y te dice qué skills son nuevos, cuáles han cambiado y cuántos ya no están. Desde el aviso se abre cada uno.
 - El mismo aviso sale cuando la app encuentra novedades por su cuenta: mira las carpetas cada 5 minutos y al volver a ella.
