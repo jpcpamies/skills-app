@@ -17,7 +17,8 @@ for line in open("CHANGELOG.md", encoding="utf-8"):
     if line.startswith("## "):
         section = line[3:].split()[0] == version
     elif section and line.startswith("- "):
-        notes.append("<li>%s</li>" % html.escape(line[2:].strip()))
+        text = html.escape(line[2:].strip())
+        notes.append("<li>%s</li>" % re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text))
 if not notes:
     sys.exit("appcast: CHANGELOG.md has no notes for %s" % version)
 if not re.fullmatch(r'sparkle:edSignature="[A-Za-z0-9+/=]+" length="\d+"', signature.strip()):
