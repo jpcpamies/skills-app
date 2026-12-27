@@ -1,9 +1,10 @@
 // Skills web app · Claude: what the app asks and how it reads the answers.
 //
-// Four jobs, all done by the model the user chose (Sonnet 5.5 by default):
+// Five jobs, all done by the model the user chose (Sonnet 5.5 by default):
 // - summaries: a title, a one-line summary and the work surface of each skill, in batches;
 // - card: the description (a README) and the diagram of one skill;
 // - system: the name and the diagram of a group of skills that work together;
+// - pipeline: how a scheduled task works, step by step, with the skill that does each step;
 // - ask: a synthetic answer to a question, with the skills it rests on.
 // Answers come back in line-based blocks with delimiters, not JSON: Markdown and diagrams
 // survive that untouched.
@@ -498,6 +499,130 @@ ${DRAWINGS}
     return promise;
   };
   ai.isMakingSystem = (sys) => sysFlight.has(sys.key);
+
+  // ---------- pipeline: how a scheduled task works ----------
+
+  const PIPELINE_RULES = `Esto es una tarea programada: un pipeline que se ejecuta solo, en el que cada paso lo hace un skill. Explícala. Devuelve dos bloques, con estos delimitadores exactos y en este orden:
+
+<<<DESCRIPCION>>>
+Un texto en Markdown para quien no recuerda qué hace esta tarea. Estructura:
+# Nombre de la tarea
+Un párrafo de 1 a 3 frases: qué consigue y para qué sirve.
+## Qué hace              (lista de 3 a 6 puntos)
+## Cuándo se ejecuta     (su horario, y qué hace si no hay nada nuevo, si consta)
+## Qué necesita          (carpetas, discos, conectores, permisos)
+## Qué entrega           (archivos, avisos, cambios)
+## A tener en cuenta     (límites, riesgos y lo que nunca hace; solo si constan)
+Omite las secciones sin contenido. Máximo 280 palabras. Nombra los skills entre comillas invertidas, por su nombre.
+
+<<<PIPELINE>>>
+resumen: <de lo que entra a lo que sale, una o dos frases>
+arranque: <cuándo arranca y qué hace si no hay nada nuevo, una o dos frases>
+orquestador: <K1, K2… o T> | <qué lanza y qué no hace, una frase>
+zona: <lugar donde ocurre: un disco, una carpeta, un servicio…>
+paso: <verbo y objeto, de 1 a 5 palabras> | <qué pasa aquí y para qué, una o dos frases>
+skill: <K1, K2…> | <qué hace en este paso, una frase>
+listo: <cómo se comprueba que el paso ha salido bien; solo si consta>
+aparte: <lugar de lo que queda fuera del recorrido automático, como lo que hace la persona>
+nota: <título corto> | <algo que conviene saber>
+<<<FIN>>>
+
+REGLAS DEL PIPELINE
+1. Es un documento que se lee de arriba abajo: a la izquierda los pasos, a la derecha los skills de cada paso. Leyéndolo solo a él se tiene que entender qué hace la tarea entera, sin abrir ningún skill.
+2. Entre 2 y 10 pasos, en el orden en que ocurren. Agrupa los pasos en zonas por el LUGAR donde ocurren; cada \`zona:\` va delante de sus pasos. Entre 1 y 5 zonas.
+3. Debajo de cada \`paso:\`, una línea \`skill:\` por cada skill que trabaja en él. Un skill puede salir en varios pasos. Si el paso no usa ningún skill, escribe en su lugar \`manual: <quién lo hace, en una frase>\`.
+4. orquestador es el skill que lanza a los demás. Si la tarea lo hace todo ella misma o usa skills sueltos, escribe T.
+5. Usa las referencias tal cual (K1, K2…) solo al principio de las líneas \`skill:\` y \`orquestador:\`. Si un paso usa un skill que no está en la lista, escribe su nombre exacto en lugar de la referencia. Dentro de las frases no escribas referencias.
+6. Deja fuera los skills que solo se nombran de pasada o para decir que no se usan.
+7. Palabras llanas y frases cortas. Sin rutas ni comandos. \`aparte:\` funciona igual que \`zona:\` y va al final; úsalo solo si consta que algo lo hace la persona o ha quedado para más adelante.
+8. Entre 0 y 3 líneas \`nota:\`. No uses el carácter | dentro de los textos.`;
+
+  /** Reads the PIPELINE block: a list of zones, each with its steps, each with its skills. */
+  function parsePipeline(raw) {
+    const p = { v: 1, resumen: '', arranque: '', orquestador: null, zonas: [], notas: [] };
+    let zone = null, step = null;
+    const ref = (x) => x.replace(/[`[\]/]/g, '').trim();
+    for (const line of String(raw || '').split('\n')) {
+      const m = /^\s*(?:[-*]\s*)?(resumen|arranque|orquestador|zona|aparte|paso|skill|manual|listo|nota):\s*(.+)$/i.exec(line);
+      if (!m) continue;
+      const key = m[1].toLowerCase();
+      const [first, ...more] = m[2].split('|').map((x) => x.trim());
+      const rest = clean(more.join(' '));
+      if (key === 'resumen' || key === 'arranque') p[key] = clean(m[2]);
+      else if (key === 'orquestador') p.orquestador = { ref: ref(first) === 'T' ? '' : ref(first), que: rest };
+      else if (key === 'nota' && rest) p.notas.push({ titulo: clean(first), texto: rest });
+      else if (key === 'zona' || key === 'aparte') p.zonas.push((zone = { zona: clean(m[2]), aparte: key === 'aparte', pasos: [] })), (step = null);
+      else if (key === 'paso') {
+        if (!zone) p.zonas.push((zone = { zona: 'En este Mac', aparte: false, pasos: [] }));
+        zone.pasos.push((step = { paso: clean(first), que: rest, skills: [], manual: '', listo: '' }));
+      } else if (step && key === 'skill') {
+        if (ref(first) !== 'T') step.skills.push({ ref: ref(first), que: rest });
+      } else if (step) step[key] = clean(m[2]);
+    }
+    p.zonas = p.zonas.filter((z) => z.pasos.length);
+    return p.zonas.length ? p : null;
+  }
+
+  /**
+   * The user's own «construir-pipelines» skill, when they have it: it says how the document is
+   * made, so Claude follows it as it stands today. Without it, the rules above are enough.
+   */
+  async function pipelineMethod() {
+    const skill = AS.findSkill('construir-pipelines');
+    if (!skill) return '';
+    const path = skill.dir + '/assets/plantilla-pizarra.html';
+    const board = (await AS.native.call('fs.read', { paths: [path] }).catch(() => ({})))[path] || '';
+    const data = /DATOS[\s\S]*?(?=\/\/ -+ PINTADO)/.exec(board);
+    return `MÉTODO DE LA PERSONA PARA SUS PIPELINES (su skill \`construir-pipelines\`)
+Aplica su criterio al dibujar: cómo agrupa los pasos por lugar, un skill una cosa, un orquestador, y «listo» como algo que se puede comprobar. Aquí no se construye nada: la tarea ya funciona y solo la explicas, así que no hay fases, estados ni decisiones pendientes. El formato de salida es el de arriba.
+
+${excerpt(skill, 7000)}
+${data ? '\nDATOS DE SU PLANTILLA\n' + data[0].slice(0, 5000) : ''}
+
+`;
+  }
+
+  function taskMaterial(task) {
+    const line = (m, i) => `=== [${sysRef(i)}] ${m.name} — ${AS.titleOf(m)}${task.direct.includes(m) ? ' (lo lanza la tarea)' : ' (lo lanza otro skill)'}\nDescripción del autor: ${(m.desc || '—').slice(0, 900)}\nContenido:\n${excerpt(m, task.direct.includes(m) ? 24000 : task.members.length > 10 ? 1600 : 3000)}`;
+    return `TAREA PROGRAMADA: ${task.name}
+Horario: ${AS.schedule.text(task) || 'no consta'}
+Dónde corre: ${task.cloud ? 'en la nube, con la cuenta de Claude de la persona' : 'en este Mac'}
+Descripción: ${task.desc.slice(0, 600) || '—'}
+
+INSTRUCCIONES DE LA TAREA
+
+${task.text.slice(0, 40000)}
+
+SKILLS QUE INTERVIENEN
+
+${task.members.map(line).join('\n\n') || '(ninguno: la tarea lo hace todo ella misma)'}`;
+  }
+
+  const taskFlight = new Map();
+
+  /** Explains one scheduled task: its description and its pipeline. */
+  ai.makePipeline = (task, opts = {}) => {
+    if (taskFlight.has(task.key)) return taskFlight.get(task.key);
+    ai.working.cards++;
+    const promise = pipelineMethod()
+      .then((method) => ai.run(PIPELINE_RULES + '\n\n' + method + taskMaterial(task), { priority: !!opts.priority }).promise)
+      .then(async (text) => {
+        const b = blocks(text);
+        const pipeline = parsePipeline(b.PIPELINE);
+        if (!pipeline || !b.DESCRIPCION) throw new Error('Claude ha respondido con un formato que no entiendo. Vuelve a intentarlo.');
+        await AS.systemPut(task, { readme: b.DESCRIPCION, pipeline, metodo: !!AS.findSkill('construir-pipelines'), modelo: AS.state.model });
+        return task.card;
+      })
+      .finally(() => {
+        taskFlight.delete(task.key);
+        ai.working.cards--;
+        ai.changed();
+      });
+    taskFlight.set(task.key, promise);
+    ai.changed();
+    return promise;
+  };
+  ai.isMakingPipeline = (task) => taskFlight.has(task.key);
 
   // ---------- asking ----------
 

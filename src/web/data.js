@@ -30,7 +30,7 @@
   const SURFACE_DIRS = { 'claude-code': 'code', code: 'code', 'claude-cowork': 'cowork', cowork: 'cowork', compartidos: 'ambos', codex: 'codex', 'chatgpt-work': 'work' };
   const GENERAL = 'General';
 
-  AS.data = { skills: [], categories: [], tasks: [], systems: [], missing: [], scanning: false, scanned: false };
+  AS.data = { skills: [], categories: [], tasks: [], systems: [], missing: [], suggested: [], scanning: false, scanned: false };
   AS.cache = {};
 
   const base = (p) => p.slice(p.lastIndexOf('/') + 1);
@@ -163,12 +163,15 @@
     return s;
   }
 
+  /** Folder names are compared without separators: «_to_delete» also leaves out «to-delete». */
+  const plainName = (name) => name.toLowerCase().replace(/[\s_-]+/g, '');
+
   /** The skills kept in one of the user's folders. */
   async function scanFolder(app, root, excluded) {
     const tree = await safeTree(root, 6);
     if (tree.missing) return { skills: [], missing: true };
     const entries = tree.entries;
-    const skip = (rel) => rel.split('/').some((seg) => seg.startsWith('.') || excluded.has(seg.toLowerCase()));
+    const skip = (rel) => rel.split('/').some((seg) => seg.startsWith('.') || excluded.has(plainName(seg)));
     const skillDirs = entries
       .filter((e) => !e.dir && base(e.rel).toLowerCase() === 'skill.md' && !skip(e.rel))
       .map((e) => dirOf(e.rel))
@@ -266,7 +269,32 @@
     return out;
   }
 
+  /** ISO text or milliseconds, whichever Claude wrote → milliseconds. */
+  const stamp = (v) => (v ? new Date(v).getTime() || 0 : 0);
+
+  function makeTask(fields) {
+    const t = Object.assign({ name: '', desc: '', text: '', path: '', dir: '', kind: 'code', cloud: false, listed: true, enabled: true, cron: '', fireAt: 0, last: 0, next: 0, members: [], direct: [] }, fields);
+    // «done»: it was to run once and it has.
+    t.state = t.enabled ? 'on' : t.fireAt && !t.cron && (t.last || t.fireAt < Date.now()) ? 'done' : 'paused';
+    if (t.state === 'on' && !t.next) t.next = t.cron ? +(AS.schedule.next(t.cron) || 0) : t.fireAt;
+    t.key = 't' + AS.hash('task:' + t.id);
+    return t;
+  }
+
+  /** The tasks kept in the user's Claude account, as last read (see app.cloudTasks). */
+  function cloudTasks() {
+    return ((AS.cache[AS.CLOUD_KEY] || {}).tasks || []).map((t) =>
+      makeTask({ id: t.id, name: t.title || 'Tarea sin nombre', desc: t.prompt.replace(/\s+/g, ' ').slice(0, 400), text: t.prompt, kind: 'cloud', cloud: true, enabled: t.enabled, cron: t.cron || '', fireAt: stamp(t.fireAt), last: stamp(t.last), next: stamp(t.next) }),
+    );
+  }
+
+  /**
+   * Every scheduled task: its text sits in a folder of its own, and when it runs is in Claude's own
+   * list. A folder that Claude no longer lists is a task the user deleted: it is left out.
+   */
   async function scanTasks() {
+    const schedule = await AS.native.call('tasks.schedule').catch(() => ({ found: false, tasks: [] }));
+    const listed = new Map(schedule.tasks.map((t) => [t.id, t]));
     const tasks = [];
     for (const root of SCHEDULED) {
       const tree = await safeTree(root, 2);
@@ -277,10 +305,14 @@
         if (text === undefined) continue;
         const parsed = AS.parseSkill(text);
         const id = base(dirOf(path));
-        tasks.push({ id, name: parsed.name || id, desc: parsed.description, text, path, dir: dirOf(path) });
+        const plan = listed.get(id);
+        if (schedule.found && !plan) continue;
+        const own = parsed.name && parsed.name !== id ? parsed.name : AS.humanize(id);
+        const when = plan ? { kind: plan.kind, enabled: plan.enabled, cron: plan.cron || '', fireAt: stamp(plan.fireAt), last: stamp(plan.last) } : {};
+        tasks.push(makeTask(Object.assign({ id, name: (plan && plan.title) || own, desc: parsed.description, text, path, dir: dirOf(path) }, when)));
       }
     }
-    return tasks;
+    return tasks.concat(cloudTasks());
   }
 
   const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -307,6 +339,7 @@
 
   function linkTasks(skills, tasks) {
     for (const s of skills) s.tasks = [];
+    const collator = new Intl.Collator('es', { sensitivity: 'base' });
     for (const task of tasks) {
       const direct = skills.filter((s) => uses(task.text, s.name));
       for (const s of direct) s.tasks.push({ task, via: '' });
@@ -318,7 +351,15 @@
           if (s.name.includes('-') && s.name.length >= 8 && uses(lead.content, s.name)) s.tasks.push({ task, via: lead.name });
         }
       }
+      // Launched first, chained after: the order in which the app and Claude name them (K1, K2…).
+      const chained = skills.filter((s) => !direct.includes(s) && s.tasks.some((t) => t.task === task));
+      task.direct = direct.sort((a, b) => collator.compare(a.name, b.name));
+      task.members = task.direct.concat(chained.sort((a, b) => collator.compare(a.name, b.name)));
+      task.hash = AS.hash([task.text, task.cron, task.fireAt, ...task.members.map((m) => m.name + ':' + m.hash)].join('|'));
+      task.card = AS.cache[task.key] || null;
     }
+    // A task that already did its one run no longer uses its skills.
+    for (const s of skills) s.tasks = s.tasks.filter((t) => t.task.state !== 'done');
   }
 
   // ---------- systems: the skills that work together ----------
@@ -384,7 +425,7 @@
       const direct = members.filter((s) => s.tasks.some((t) => t.task === task && !t.via));
       // Launched first, chained after; the drawing reads left to right in that order.
       members.sort((a, b) => direct.includes(b) - direct.includes(a) || collator.compare(a.name, b.name));
-      systems.push(makeSystem('task:' + task.id, { kind: 'task', task, members, direct, links, fallbackName: AS.humanize(task.name) }));
+      systems.push(makeSystem('task:' + task.id, { kind: 'task', task, members, direct, links, fallbackName: task.name }));
     }
 
     // Outside the routines. Skills that name each other both ways are the core of a system;
@@ -442,6 +483,7 @@
     (sys.card && sys.card.hash === sys.hash && sys.card.resumen) ||
     (sys.task ? `La tarea programada «${sys.task.name}» pone en marcha ${AS.plural(sys.members.length, 'skill', 'skills')}.` : `${AS.plural(sys.members.length, 'skill', 'skills')} que se nombran entre sí.`);
   AS.hasSystemCard = (sys) => !!(sys.card && sys.card.hash === sys.hash && sys.card.diagrama && sys.card.diagrama.v === 3);
+  /** Keeps what Claude wrote about a system or a scheduled task. */
   AS.systemPut = async (sys, patch) => {
     const card = Object.assign({}, patch, { hash: sys.hash, id: sys.id, at: new Date().toISOString() });
     sys.card = card;
@@ -453,12 +495,16 @@
     }
   };
 
+  /** A task's pipeline is written; `fresh` also asks that neither the task nor its skills changed since. */
+  AS.hasPipeline = (task, fresh) => !!(task.card && task.card.pipeline && task.card.pipeline.v === 1 && (!fresh || task.card.hash === task.hash));
+  AS.CLOUD_KEY = 'tareas-nube';
+
   /** Reads everything again. Views call this and then render from AS.data. */
   AS.scan = async () => {
     if (AS.data.scanning) return;
     AS.data.scanning = true;
     try {
-      const excluded = new Set(AS.state.exclude.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean));
+      const excluded = new Set(AS.state.exclude.split(',').map(plainName).filter(Boolean));
       const skills = [];
       const missing = [];
       for (const app of Object.keys(AS.APPS)) {
@@ -468,9 +514,14 @@
           skills.push(...result.skills);
         }
       }
-      // The same skill reached through two folders counts once.
+      // The same skill reached through two folders counts once, and so does an identical copy kept in both.
       const seen = new Set();
-      const unique = skills.filter((s) => !seen.has(s.id) && seen.add(s.id));
+      const unique = skills.filter((s) => {
+        const copy = [s.app, s.name, s.hash].join(':');
+        if (seen.has(s.id) || seen.has(copy)) return false;
+        seen.add(s.id).add(copy);
+        return true;
+      });
 
       const installed = await scanInstalled();
       const extraPaths = [];
@@ -502,6 +553,8 @@
         const parsed = AS.parseSkill(content);
         unique.push(makeSkill(Object.assign(x, { content, desc: parsed.description, files: ['SKILL.md'] })));
       }
+
+      AS.data.suggested = (await AS.native.call('folders.suggest').catch(() => [])) || [];
 
       const tasks = await scanTasks();
       linkTasks(unique, tasks);

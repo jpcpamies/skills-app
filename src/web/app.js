@@ -19,6 +19,7 @@
     AS.home.render();
     AS.mirror.refresh();
     AS.systems.refresh();
+    AS.tasks.refresh();
     if (openId) {
       const again = AS.data.skills.find((s) => s.id === openId);
       if (again) {
@@ -65,6 +66,7 @@
     if (app.reloading || !AS.hasFolders()) return;
     app.reloading = true;
     AS.home.refreshStatus();
+    app.cloudTasks(true); // takes a few seconds more: it follows on its own
     const before = inventory();
     const started = Date.now();
     try {
@@ -96,11 +98,15 @@
    * Gets every skill and every system ready before you open it: Claude writes what is missing
    * in the background, two at a time, after the summaries. What you open goes first.
    */
+  // A task leans on many skills, and any of them may change several times a day: in the background it is
+  // explained again once a day at most. Opening it brings it up to date there and then.
+  const outdated = (task) => !AS.hasPipeline(task) || (!AS.hasPipeline(task, true) && Date.now() - new Date(task.card.at) > 864e5);
   const gaveUp = new Set(); // not again in this session: a card that failed once
   app.prepare = async () => {
     const ai = AS.ai;
     if (ai.working.prepare || !AS.state.autoCards || !ai.usable()) return;
     const todo = () => [
+      ...AS.data.tasks.filter((t) => t.state !== 'done' && outdated(t) && !gaveUp.has(t.key + t.hash)).map((t) => ['task', t.key]),
       ...AS.data.skills.filter((s) => !AS.hasCard(s) && !gaveUp.has(s.key)).map((s) => ['skill', s.key]),
       ...AS.data.skills.filter((s) => AS.hasCard(s) && !AS.hasDiagram(s) && !gaveUp.has(s.key)).map((s) => ['diagram', s.key]),
       ...AS.data.systems.filter((y) => !AS.hasSystemCard(y) && !gaveUp.has(y.key)).map((y) => ['system', y.key]),
@@ -113,15 +119,16 @@
       while (jobs.length && !work.stopped && AS.state.autoCards) {
         const [kind, key] = jobs.shift();
         // Looked up again each time: the folders may have been read anew meanwhile.
-        const it = kind === 'system' ? AS.data.systems.find((y) => y.key === key) : AS.data.skills.find((s) => s.key === key);
+        const it = kind === 'task' ? AS.data.tasks.find((t) => t.key === key) : kind === 'system' ? AS.data.systems.find((y) => y.key === key) : AS.data.skills.find((s) => s.key === key);
         try {
+          if (it && kind === 'task' && outdated(it)) await ai.makePipeline(it);
           if (it && kind === 'skill' && !AS.hasCard(it)) await ai.makeCard(it);
           if (it && kind === 'diagram' && AS.hasCard(it) && !AS.hasDiagram(it)) await ai.makeDiagram(it);
           if (it && kind === 'system' && !AS.hasSystemCard(it)) await ai.makeSystem(it);
         } catch (e) {
           // No account or no quota left: stop here and leave the rest for the next look.
           if (['login', 'no-cli', 'limit', 'model'].includes(e.code)) work.stopped = true;
-          else gaveUp.add(key);
+          else gaveUp.add(kind === 'task' && it ? key + it.hash : key);
         }
         work.done++;
         ai.changed();
@@ -203,6 +210,43 @@
     return ok;
   };
 
+  /** The person says whether the app reads the folders it has come across. */
+  app.answerFolders = async (found, yes) => {
+    const paths = found.map((f) => f.path);
+    if (yes) AS.state.folders.claude = [...new Set([...AS.state.folders.claude, ...paths])];
+    else AS.state.ignoredFolders = [...new Set([...(AS.state.ignoredFolders || []), ...paths])];
+    await AS.saveState();
+    if (yes) await app.reload();
+    else AS.home.render();
+    AS.settings.refresh();
+  };
+
+  /**
+   * The scheduled tasks that live in the account and not on this Mac. Asking takes a few seconds,
+   * so the last answer is kept and asked for again every six hours, or when the person wants.
+   */
+  app.cloudTasks = async (now) => {
+    const known = AS.cache[AS.CLOUD_KEY] || {};
+    if (app.readingCloud || !AS.ai.usable() || (!now && Date.now() - (known.at || 0) < 6 * 3600e3)) return;
+    app.readingCloud = true;
+    AS.tasks.refresh();
+    let reply;
+    try {
+      reply = await AS.native.call('tasks.cloud');
+    } catch (e) {
+      reply = { ok: false };
+    }
+    app.readingCloud = false;
+    // A failed look keeps what was known, and says so in the list.
+    const next = reply.ok ? { at: Date.now(), tasks: reply.tasks, partial: !!reply.partial } : Object.assign({ tasks: [] }, known, { failed: true });
+    const changed = JSON.stringify(next.tasks) !== JSON.stringify(known.tasks || []);
+    AS.cache[AS.CLOUD_KEY] = next;
+    if (reply.ok) await AS.native.call('cache.save', { key: AS.CLOUD_KEY, json: JSON.stringify(next) }).catch(() => {});
+    while (AS.data.scanning || app.checking) await pause(80);
+    if (changed) await app.rescan();
+    else AS.tasks.refresh();
+  };
+
   const redrawSoon = AS.debounce(() => {
     if (AS.detail.skill) return;
     AS.rebuildCategories();
@@ -252,7 +296,7 @@
       }
       const d = AS.detail;
       try {
-        sessionStorage.setItem('as-resume', JSON.stringify({ view: AS.systems.shown ? 'systems' : AS.mirror.shown ? 'mirror' : '', filter: AS.mirror.filter, skill: d.skill && d.skill.id, tab: d.tab, systemId: d.systemId }));
+        sessionStorage.setItem('as-resume', JSON.stringify({ view: AS.tasks.shown ? 'tasks' : AS.systems.shown ? 'systems' : AS.mirror.shown ? 'mirror' : '', filter: AS.mirror.filter, task: AS.tasks.task && AS.tasks.task.id, taskTab: AS.tasks.tab, skill: d.skill && d.skill.id, tab: d.tab, systemId: d.systemId }));
       } catch (e) {
         /* it just opens on the front page */
       }
@@ -266,6 +310,7 @@
       AS.home.render();
     }
     resume();
+    app.cloudTasks();
 
     // The folders are looked at again by the app itself: every few minutes, and when you come back to it.
     setInterval(() => app.check(), 5 * 60 * 1000);
@@ -284,11 +329,13 @@
     if (!at) return;
     if (at.view === 'systems') AS.systems.open();
     if (at.view === 'mirror') AS.mirror.open(at.filter);
+    if (at.view === 'tasks') AS.tasks.open(AS.data.tasks.find((t) => t.id === at.task), at.taskTab);
     const skill = at.skill && AS.data.skills.find((s) => s.id === at.skill);
     if (skill) AS.detail.open(skill, { tab: at.tab, systemId: at.systemId });
   }
 
   const signature = () =>
+    AS.data.tasks.map((t) => [t.id, t.name, t.state, t.hash]).join('|') + '#' + AS.data.suggested.map((f) => f.path + f.count).join('|') + '#' +
     AS.data.skills.map((s) => `${s.key}:${s.hash}:${s.unfiled ? 1 : 0}:${JSON.stringify(s.installed || {})}`).join('|') + '#' + AS.data.systems.map((y) => `${y.key}:${y.hash}`).join('|');
   let lastCheck = Date.now();
 
@@ -305,7 +352,13 @@
     const kept = Object.assign({}, AS.data);
     try {
       await AS.scan();
-      if (signature() === before) Object.assign(AS.data, kept); // the same: keep what is on screen as it is
+      if (signature() === before) {
+        // The same: what is on screen stays as it is, except when each task last ran.
+        const ran = new Map(AS.data.tasks.map((t) => [t.id, t]));
+        Object.assign(AS.data, kept);
+        for (const t of AS.data.tasks) Object.assign(t, { last: ran.get(t.id).last, next: ran.get(t.id).next });
+        AS.tasks.refresh();
+      }
       else {
         Object.assign(AS.data, kept);
         await app.rescan();
@@ -319,6 +372,7 @@
     // Whatever was left unwritten (a limit reached, a failure) gets another try: one tiny
     // request tells whether Claude answers again.
     if (['limit', 'failed'].includes(AS.ai.status)) await AS.ai.test();
+    app.cloudTasks();
     app.summarize();
   };
 

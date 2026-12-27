@@ -22,17 +22,8 @@
           via ? h('div.task-via', 'A través del skill ', h('code', via)) : null,
           h(
             'div.task-actions',
-            h(
-              'button.btn.small.primary',
-              {
-                onclick: async () => {
-                  const opened = await AS.native.call('app.open', { name: 'claude' });
-                  AS.toast(opened ? `En Claude, abre Programadas › ${task.name}` : 'No encuentro la app de Claude en este Mac.');
-                },
-              },
-              'Abrir en Claude',
-            ),
-            h('button.btn.small.outline', { onclick: () => AS.native.call('file.reveal', { path: task.path }) }, 'Ver su archivo'),
+            h('button.btn.small.primary', { onclick: () => { detail.close(); AS.systems.close(); AS.mirror.close(); AS.tasks.open(task); } }, 'Ver cómo funciona'),
+            h('button.btn.small.outline', { onclick: () => AS.tasks.openInClaude(task) }, 'Abrir en Claude'),
           ),
         ),
       ),
@@ -341,6 +332,12 @@
   }
   const renderBodySoon = AS.debounce(() => detail.tab === 'desc' && renderBody(), 120);
 
+  /** The view a skill was opened from, still underneath: where «back» leads. */
+  function behind() {
+    if (AS.tasks.shown) return AS.tasks.task ? AS.tasks.task.name : 'Programadas';
+    return AS.systems.shown ? 'Sistemas de skills' : AS.mirror.shown ? 'Espejo' : 'Skills';
+  }
+
   function render() {
     const skill = detail.skill;
     if (!skill) return;
@@ -352,7 +349,7 @@
     root.replaceChildren(
       h(
         'div.d-top',
-        h('button.backlink', { onclick: () => detail.close() }, AS.icon('back', 17), 'Skills'),
+        h('button.backlink', { onclick: () => detail.close() }, AS.icon('back', 17), behind()),
         h(
           'div.d-head',
           h('span.tile.big', AS.cube(40)),
@@ -395,6 +392,9 @@
   detail.refresh = () => detail.skill && render();
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && detail.skill && !document.querySelector('.backdrop, .menu')) detail.close();
+    if (e.key === 'Escape' && detail.skill && !document.querySelector('.backdrop, .menu')) {
+      e.stopImmediatePropagation(); // one step back at a time: the view underneath stays
+      detail.close();
+    }
   });
 })();

@@ -90,6 +90,8 @@
     code: '<path d="m6.5 6.5-3.5 3.5 3.5 3.5M13.5 6.5 17 10l-3.5 3.5M11.3 4.8 8.7 15.2"/>',
     cowork: '<path d="M9.6 15.6H7.2l-3 1.6.6-2.9A6.3 6.3 0 1 1 16.2 9"/><circle cx="14" cy="13.6" r="2.3"/><path d="m15.7 15.3 1.7 1.7"/>',
     clock: '<circle cx="10" cy="10" r="7"/><path d="M10 6v4.2l2.8 1.6"/>',
+    // A task that only runs on this Mac: the cloud, crossed out.
+    local: '<path d="M6.6 6.1A4.3 4.3 0 0 0 5.9 14.6h7.6M9 5a4.4 4.4 0 0 1 5.2 3.7 3 3 0 0 1 1.9 4.6M3.4 3.4l13.2 13.2"/>',
     external: '<path d="M8 5H5.5c-.8 0-1.5.7-1.5 1.5v8c0 .8.7 1.5 1.5 1.5h8c.8 0 1.5-.7 1.5-1.5V12M11 4h5v5M16 4l-7 7"/>',
     copy: '<rect x="7" y="7" width="9.5" height="9.5" rx="2"/><path d="M4.5 13V5.5c0-.6.4-1 1-1H13"/>',
     spark: '<path d="M10 3.2 11.5 8l4.8 1.5-4.8 1.5L10 15.8 8.5 11 3.7 9.5 8.5 8z"/>',
@@ -158,6 +160,8 @@
     welcomed: false, sideHidden: false, sideCats: false,
     layout: 'auto', // 'auto' | 'plataforma' | 'categoria'
     writeAllowed: [], // repositories where the user let the app create folders
+    mirrorNotice: '', // the skills missing when the user closed the notice in the mirror
+    ignoredFolders: [], // folders with skills the app offered to read and the user did not want
   };
   AS.state = JSON.parse(JSON.stringify(AS.DEFAULTS));
 
@@ -166,13 +170,16 @@
       const raw = await AS.native.call('state.load');
       if (raw) {
         const saved = JSON.parse(raw);
-        AS.state = Object.assign({}, AS.DEFAULTS, saved, { folders: Object.assign({}, AS.DEFAULTS.folders, saved.folders || {}) });
+        AS.state = Object.assign({}, AS.DEFAULTS, saved, { folders: Object.assign({}, AS.DEFAULTS.folders, saved.folders || {}), filter: 'all' }); // every start shows them all
       }
     } catch (e) {
       console.warn('settings', e);
     }
   };
   AS.saveState = () => AS.native.call('state.save', { json: JSON.stringify(AS.state, null, 2) }).catch((e) => AS.toast('No se han podido guardar los ajustes: ' + e.message));
+
+  /** The ✕ that closes a notice for good. */
+  AS.closer = (onclick) => h('button.iconbtn.closer', { title: 'Cerrar este aviso', onclick }, AS.icon('close', 16));
 
   // ---------- overlays: toast, menu, dialog, hover card ----------
 

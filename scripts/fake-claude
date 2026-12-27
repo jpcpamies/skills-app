@@ -28,6 +28,18 @@ if args[:2] == ["auth", "login"]:
     print("Login successful.")
     sys.exit(0)
 
+if "RemoteTrigger" in args:
+    # The tasks of a made-up account, in the shape the real tool returns them.
+    page = {"has_more": False, "data": [
+        {"id": "trig_demo1", "name": "Novedades del sector", "enabled": True, "created_kind": "cowork_task", "cron_expression": "CRON_TZ=Europe/Madrid 0 7 * * 1,5",
+         "last_fired_at": time.strftime("%Y-%m-%dT06:01:00Z", time.gmtime(time.time() - 86400)),
+         "derived_state": {"prompt": "Busca en la web las novedades del sector de la semana, quédate con las cinco más importantes y prepara con el skill `publicar-en-redes` un borrador que las cuente."}},
+        {"id": "trig_demo2", "name": "Recordatorio interno", "enabled": True, "created_kind": "reminder", "derived_state": {"prompt": "No debe verse."}},
+    ]}
+    print(json.dumps({"type": "user", "tool_use_result": {"status": 200, "json": json.dumps(page)}}))
+    print(json.dumps({"type": "result", "subtype": "error_max_turns", "is_error": True}))
+    sys.exit(1)
+
 prompt = sys.stdin.read()
 stream = "stream-json" in args
 
@@ -112,6 +124,40 @@ titulo: Cómo se pasan el trabajo {len(refs)} skills
 <<<FIN>>>"""
 
 
+def pipeline():
+    refs = re.findall(r"^=== \[(K\d+)\] (\S+)", prompt, re.M)
+    name = (re.search(r"^TAREA PROGRAMADA: (.+)$", prompt, re.M) or [None, "Tarea"])[1]
+    lead, rest = (refs[0], refs[1:]) if len(refs) > 1 else (None, refs)
+    steps = []
+    for i, (ref, skill) in enumerate(rest or [("", "")]):
+        if i % 2 == 0:
+            steps.append(f"zona: {['La bandeja de entrada', 'La carpeta de informes', 'El archivo'][i // 2 % 3]}")
+        steps.append(f"paso: {title(skill) if skill else 'Avisar'} | Recoge lo que ha dejado el paso anterior y lo deja listo para el siguiente (texto de prueba).")
+        steps.append(f"skill: {ref} | Hace su parte del trabajo sin llamar a Claude de verdad." if ref else "manual: Lo hace la propia tarea, sin ningún skill.")
+        steps.append("listo: el resultado está guardado y se puede abrir")
+    body = "\n".join(steps)
+    return f"""<<<DESCRIPCION>>>
+# {name}
+
+Explicación de prueba de la tarea: qué consigue y para qué sirve.
+
+## Qué hace
+
+- Recoge lo pendiente y lo ordena.
+- Deja un resultado listo para leer.
+
+<<<PIPELINE>>>
+resumen: De lo que ha llegado durante la semana a un documento listo para leer.
+arranque: Arranca sola a su hora. Si no hay nada nuevo, termina en una línea.
+orquestador: {lead[0] if lead else 'T'} | Lanza los demás en orden. No hace nada más.
+{body}
+aparte: A mano
+paso: Revisar el resultado | La persona lo lee antes de enviarlo.
+manual: Sin skill. Lo hace la persona.
+nota: Nada se envía solo | El resultado se queda guardado hasta que alguien lo revisa.
+<<<FIN>>>"""
+
+
 def answer():
     question = (re.search(r"«(.+?)»", prompt) or [None, ""])[1].lower()
     words = [w for w in re.findall(r"[a-záéíóúñ]{4,}", question) if w not in ("skills", "tengo", "para", "sobre", "estoy", "como", "cómo")]
@@ -138,6 +184,8 @@ elif "<<<CATEGORIAS>>>" in prompt:
     rows = re.findall(r"^\[(S\d+)\] (\S+)", prompt, re.M)
     text = "\n".join(f"{ref} | {'youtube-y-video' if re.search('video|heygen|hyperframes|recut|media', name) and 'youtube-y-video' in cats else (cats[len(name) % len(cats)] if cats else 'general')}" for ref, name in rows)
     is_error = False
+elif "<<<PIPELINE>>>" in prompt:
+    text, is_error = pipeline(), False
 elif "<<<SISTEMA>>>" in prompt:
     text, is_error = system(), False
 elif "devuelve solo este bloque" in prompt:

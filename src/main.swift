@@ -169,6 +169,76 @@ func tree(root: String, depth: Int) -> [String: Any] {
     return ["missing": false, "root": rootURL.path, "entries": entries]
 }
 
+/// When each scheduled task runs. The Claude app keeps that apart from the task's text, in one small
+/// file per account, among the records of its sessions: only those files are opened, and only the
+/// fields named here leave this function.
+func taskSchedule() -> [String: Any] {
+    var found = false
+    var tasks: [String: (seen: Date, task: [String: Any])] = [:]
+    for (folder, kind) in [("claude-code-sessions", "code"), ("local-agent-mode-sessions", "cowork")] {
+        let root = expand("~/Library/Application Support/Claude/" + folder)
+        for account in (try? fm.contentsOfDirectory(atPath: root)) ?? [] {
+            for org in (try? fm.contentsOfDirectory(atPath: root + "/" + account)) ?? [] {
+                let file = [root, account, org, "scheduled-tasks.json"].joined(separator: "/")
+                guard let data = fm.contents(atPath: file), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let list = json["scheduledTasks"] as? [[String: Any]] else { continue }
+                found = true
+                let seen = ((try? fm.attributesOfItem(atPath: file))?[.modificationDate] as? Date) ?? .distantPast
+                for t in list {
+                    // The same task in two accounts: the file written last knows best.
+                    guard let id = t["id"] as? String, (tasks[id]?.seen ?? .distantPast) <= seen else { continue }
+                    var out: [String: Any] = ["id": id, "kind": kind, "enabled": t["enabled"] as? Bool ?? true]
+                    for (key, name) in [("displayName", "title"), ("cronExpression", "cron"), ("fireAt", "fireAt"), ("lastRunAt", "last"), ("filePath", "path"), ("cwd", "cwd")] {
+                        if let value = t[key], !(value is NSNull) { out[name] = value }
+                    }
+                    tasks[id] = (seen, out)
+                }
+            }
+        }
+    }
+    return ["found": found, "tasks": tasks.values.map { $0.task }]
+}
+
+/// Folders with skills the user has installed but has not added to the app: the repository a link in
+/// ~/.claude/skills points into, and ~/.agents/skills, where the `skills` installer keeps its copies.
+func suggestedFolders() -> [[String: Any]] {
+    func clean(_ path: String) -> String { URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path }
+    let known = (userFolders() + knownRoots).map(clean), top = clean(dataHome)
+    func isKnown(_ path: String) -> Bool { known.contains { path == $0 || path.hasPrefix($0 + "/") } }
+    func isSkill(_ path: String) -> Bool { fm.fileExists(atPath: path + "/SKILL.md") }
+    /// The repository that holds a skill, or the folder it sits in when there is none.
+    func repository(of skill: String) -> String {
+        let parent = (skill as NSString).deletingLastPathComponent
+        var dir = parent
+        while dir.hasPrefix(top + "/") {
+            if fm.fileExists(atPath: dir + "/.git") { return dir }
+            dir = (dir as NSString).deletingLastPathComponent
+        }
+        return parent
+    }
+    let agents = clean(expand("~/.agents/skills"))
+    var groups: [String: Set<String>] = [:]
+    for root in ["~/.claude/skills", "~/.codex/skills"].map(expand) {
+        for name in (try? fm.contentsOfDirectory(atPath: root)) ?? [] where !name.hasPrefix(".") {
+            let path = root + "/" + name, target = clean(path)
+            if (try? fm.destinationOfSymbolicLink(atPath: path)) != nil {
+                guard isSkill(target), !isKnown(target) else { continue }
+                let repo = repository(of: target)
+                if repo != top { groups[repo, default: []].insert(name) }
+            } else if !isKnown(agents), isSkill(agents + "/" + name) {
+                groups[agents, default: []].insert(name)
+            }
+        }
+    }
+    // A repository inside another one: adding the outer folder already brings its skills.
+    let paths = Array(groups.keys)
+    for inner in paths {
+        guard let outer = paths.filter({ inner.hasPrefix($0 + "/") }).min(by: { $0.count < $1.count }), let names = groups.removeValue(forKey: inner) else { continue }
+        groups[outer, default: []].formUnion(names)
+    }
+    return groups.sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }.map { ["path": $0.key, "count": $0.value.count] }
+}
+
 // MARK: - Claude (through the user's own Claude Code)
 
 /// A GUI app starts with a bare PATH. The user's shell knows where `claude` and `node` live.
@@ -212,8 +282,8 @@ func claudeEnvironment() -> [String: String] {
 }
 
 /// Runs a short command of the claude CLI and returns what it printed.
-func runClaude(_ args: [String], timeout: TimeInterval = 20) -> (code: Int32, out: String)? {
-    guard let bin = locateClaude() else { return nil }
+func runClaude(_ args: [String], timeout: TimeInterval = 20, bin chosen: String? = nil) -> (code: Int32, out: String)? {
+    guard let bin = chosen ?? locateClaude() else { return nil }
     let p = Process()
     p.executableURL = URL(fileURLWithPath: bin)
     p.arguments = args
@@ -229,6 +299,60 @@ func runClaude(_ args: [String], timeout: TimeInterval = 20) -> (code: Int32, ou
     let data = out.fileHandleForReading.readDataToEndOfFile()
     p.waitUntilExit()
     return (p.terminationStatus, String(decoding: data, as: UTF8.self))
+}
+
+/// The scheduled tasks that live in the user's Claude account and not on this Mac. Claude Code can list
+/// them (its RemoteTrigger tool), so the app asks it to, with the user's own session. Each page is one
+/// run that ends right after that one call: the model never gets to read what comes back, no other tool
+/// is there, and nothing that would change a task has permission to run.
+func cloudTasks() -> [String: Any] {
+    guard let bin = newestClaude() else { return ["ok": false, "error": "no-cli"] }
+    var out: [[String: Any]] = [], cursor = "", seen = Set<String>()
+    for _ in 0..<6 {
+        let input = cursor.isEmpty ? "{\"action\":\"list\"}" : "{\"action\":\"list\",\"cursor\":\"\(cursor)\"}"
+        guard let run = runClaude(["-p", "Call RemoteTrigger with \(input) now.", "--model", "claude-haiku-5-5", "--safe-mode", "--strict-mcp-config",
+                                   "--tools", "RemoteTrigger", "--max-turns", "1", "--no-session-persistence",
+                                   "--system-prompt", "Call the RemoteTrigger tool once, exactly as asked. Nothing else.",
+                                   "--output-format", "stream-json", "--verbose"], timeout: 60, bin: bin) else { return ["ok": false, "error": "no-cli"] }
+        var page: [String: Any]?, said = ""
+        for line in run.out.split(separator: "\n") {
+            guard let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
+            if let result = obj["tool_use_result"] as? [String: Any], let text = result["json"] as? String {
+                page = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]
+            }
+            if obj["type"] as? String == "result" { said = obj["result"] as? String ?? "" }
+        }
+        guard let page, let data = page["data"] as? [[String: Any]] else { return ["ok": false, "error": classify(said)] }
+        for t in data {
+            // What Claude shows under «Programadas»: not the reminders it sets for itself, nor the routines of its projects.
+            guard let id = t["id"] as? String, seen.insert(id).inserted, t["created_kind"] as? String != "reminder", t["created_surface"] as? String != "hearth" else { continue }
+            var task: [String: Any] = ["id": id, "title": t["name"] as? String ?? "", "enabled": t["enabled"] as? Bool ?? true]
+            task["prompt"] = String(((t["derived_state"] as? [String: Any])?["prompt"] as? String ?? "").prefix(60_000))
+            for (key, name) in [("cron_expression", "cron"), ("run_once_at", "fireAt"), ("last_fired_at", "last"), ("next_run_at", "next")] {
+                if let value = t[key] as? String, !value.isEmpty { task[name] = value }
+            }
+            out.append(task)
+        }
+        guard page["has_more"] as? Bool == true else { return ["ok": true, "tasks": out] }
+        // An older Claude Code gives the first page again whatever it is asked: say that there is more.
+        guard let next = page["next_cursor"] as? String, next != cursor, next.range(of: "^[A-Za-z0-9+/=_-]{1,1036}$", options: .regularExpression) != nil else { break }
+        cursor = next
+    }
+    return ["ok": true, "tasks": out, "partial": true]
+}
+
+/// The Claude app brings its own Claude Code, usually newer than the one in the Terminal.
+func newestClaude() -> String? {
+    if ProcessInfo.processInfo.environment["SKILLS_CLAUDE_BIN"] != nil { return locateClaude() }
+    let root = home + "/Library/Application Support/Claude/claude-code"
+    let versions = ((try? fm.contentsOfDirectory(atPath: root)) ?? []).filter { $0.first?.isNumber == true }.sorted { $0.compare($1, options: .numeric) == .orderedDescending }
+    for version in versions {
+        for build in [""] + ((try? fm.contentsOfDirectory(atPath: root + "/" + version)) ?? []).map({ "/" + $0 }) {
+            let bin = root + "/" + version + build + "/claude.app/Contents/MacOS/claude"
+            if fm.isExecutableFile(atPath: bin) { return bin }
+        }
+    }
+    return locateClaude()
 }
 
 /// Signing in, out of sight: Claude Code's own `auth login`, started by the app. It opens the
@@ -631,6 +755,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 }
                 return out
             }
+
+        case "tasks.schedule":
+            background { taskSchedule() }
+
+        case "tasks.cloud":
+            background { cloudTasks() }
+
+        case "folders.suggest":
+            background { suggestedFolders() }
 
         case "skill.archive":
             // Copies an installed skill into the user's own folder. Never moves, never overwrites.

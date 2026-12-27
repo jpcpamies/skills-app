@@ -1,5 +1,5 @@
 // Skills web app · the sidebar.
-// At the left of every view, with as little as it can: where you are (skills, systems, mirror),
+// At the left of every view, with as little as it can: where you are (skills, systems, scheduled tasks, mirror),
 // the categories folded away, and one button for Claude, the folders and the settings.
 (function () {
   const AS = window.AS;
@@ -10,6 +10,7 @@
 
   /** The view on top, from what each view says about itself. */
   function current() {
+    if (AS.tasks && AS.tasks.shown) return 'tasks';
     if (AS.systems && AS.systems.shown) return 'systems';
     if (AS.mirror && AS.mirror.shown) return AS.mirror.filter === 'missing' ? 'unfiled' : 'mirror';
     return 'home';
@@ -19,8 +20,10 @@
     AS.detail.close();
     if (where !== 'systems') AS.systems.close();
     if (where !== 'mirror') AS.mirror.close();
+    if (where !== 'tasks') AS.tasks.close();
     if (where === 'systems') AS.systems.open();
     if (where === 'mirror') AS.mirror.open(arg);
+    if (where === 'tasks') AS.tasks.open();
     if (where === 'category') AS.home.goCategory(arg);
     side.render();
   }
@@ -61,6 +64,7 @@
         'div.side-scroll',
         item(AS.icon('grid'), 'Todos los skills', null, here === 'home', () => go('home')),
         item(AS.icon('link'), 'Sistemas de skills', null, here === 'systems', () => go('systems'), 'Los skills que trabajan juntos'),
+        item(AS.icon('clock'), 'Programadas', null, here === 'tasks', () => go('tasks'), 'Tus tareas programadas de Claude y cómo funciona cada una'),
         item(AS.icon('mirror'), 'Espejo', null, here === 'mirror' || here === 'unfiled', () => go('mirror'), 'Lo instalado en cada plataforma frente a lo guardado en tu repositorio'),
         categories.length
           ? h(
@@ -109,7 +113,7 @@
   // A view that opens or closes by itself (its own back button) changes what is active here.
   document.addEventListener('DOMContentLoaded', () => {
     const watch = new MutationObserver(soon);
-    for (const id of ['home', 'mirror', 'systems', 'detail']) {
+    for (const id of ['home', 'mirror', 'systems', 'tasks', 'detail']) {
       const view = document.getElementById(id);
       if (view) watch.observe(view, { attributes: true, attributeFilter: ['class'] });
     }

@@ -147,6 +147,9 @@ def handle(cmd, a):
                 except OSError:
                     pass
         return out
+    if cmd in ("tasks.schedule", "tasks.cloud", "folders.suggest"):
+        # Only the Mac app looks at these; here every task is listed without its timetable.
+        return {"tasks.schedule": {"found": False, "tasks": []}, "tasks.cloud": {"ok": True, "tasks": []}, "folders.suggest": []}[cmd]
     if cmd == "skill.archive":
         src, dst = os.path.realpath(expand(a["from"])), os.path.normpath(expand(a["to"]))
         allowed = json.loads(STATE.read_text()).get("writeAllowed", []) if STATE.exists() else []
