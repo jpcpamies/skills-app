@@ -81,9 +81,9 @@ Si tu carpeta ya está ordenada solo por categoría, la app la lee igual y sigue
 
 Skills no es un visor de carpetas: Claude lee cada skill y escribe lo que ves.
 
-- **Barra lateral.** Solo lo esencial: Skills, Sistemas de skills y Espejo. Las categorías se despliegan al pulsar su título y «Ajustes» guarda lo demás (tu cuenta de Claude, volver a leer las carpetas). Se pliega con el botón junto a los semáforos o con ⌥⌘S.
+- **Barra lateral.** Solo lo esencial: Todos los skills, Sistemas de skills, Programadas y Espejo. Las categorías se despliegan al pulsar su título y «Ajustes» guarda lo demás (tu cuenta de Claude, volver a leer las carpetas). Se pliega con el botón junto a los semáforos o con ⌥⌘S.
 - **Claro u oscuro.** La app sigue el aspecto del Mac y cambia con él, también los diagramas.
-- **Portada.** Un buscador, un filtro por aplicación (Claude, ChatGPT, Grokbot) y las categorías en una barra que se queda fija arriba. Cada skill lleva su título y una frase escrita por Claude que dice para qué sirve.
+- **Portada.** Un buscador, un desplegable para ver solo una aplicación (Claude, ChatGPT o Grokbot) y las categorías en una barra que se queda fija arriba. Cada skill lleva su título y una frase escrita por Claude que dice para qué sirve.
 
 <p align="center">
   <img src="docs/capturas/ficha.png" width="880" alt="Ficha de un skill: la descripción escrita por Claude">
@@ -107,7 +107,13 @@ Skills no es un visor de carpetas: Claude lee cada skill y escribe lo que ves.
   <img src="docs/capturas/sistemas.png" width="880" alt="Sistemas de skills: una tarea programada y los skills que encadena, cada uno abre su ficha">
 </p>
 
-- **Dónde se usa.** Bajo el nombre, la etiqueta de Claude Code, Claude Cowork o ambos. Si el skill forma parte de una tarea programada, aparece «Programada»: al pasar el ratón dice cuál y permite abrirla.
+- **Tareas programadas.** «Programadas» enseña tus tareas de Claude, las de este Mac y las de la nube, con su horario. Cada una es un pipeline, y su ficha lo explica en dos pestañas: **Descripción** y **Cómo funciona**, un documento que se lee de arriba abajo, con los pasos a la izquierda y los skills que hacen cada uno a la derecha. Al pulsar un skill se abre su ficha.
+
+<p align="center">
+  <img src="docs/capturas/programada.png" width="880" alt="Cómo funciona una tarea programada: los pasos a la izquierda y los skills que hacen cada uno a la derecha">
+</p>
+
+- **Dónde se usa.** Bajo el nombre, la etiqueta de Claude Code, Claude Cowork o ambos. Si el skill forma parte de una tarea programada, aparece «Programada»: al pasar el ratón dice cuál y permite ver cómo funciona.
 
 ## Requisitos
 
@@ -145,15 +151,17 @@ De esto se encarga [Sparkle](https://sparkle-project.org) (licencia MIT), que co
 1. **Elige tu repositorio de skills.** Es la carpeta donde quieres tenerlo todo. Puede estar vacía o tener ya tus skills (una carpeta por skill con su `SKILL.md`, dentro de carpetas de categoría).
 2. **Conecta Claude.** Si la app dice que falta iniciar sesión, pulsa **Iniciar sesión**: se abre tu navegador, entras con tu cuenta de Claude y la app sigue sola. La sesión la guarda Claude Code, no la app.
 3. **Abre el Espejo** (en la barra lateral) y guarda en tu repositorio lo que tengas instalado y te falte.
-4. **Añade ChatGPT y Grokbot** si los usas, en Ajustes › Carpetas. Para Grokbot vale una carpeta de documentos sueltos (`.md` o `.txt`): cada uno cuenta como una habilidad. Si están sueltos, sin carpetas de categoría, Claude propone una categoría para cada uno y la app los enseña ordenados; tus carpetas no cambian.
+4. **Añade tus otras carpetas**, si guardas skills en más de una (por ejemplo, los tuyos y los descargados). La app detecta las que ya usas y las añade con un clic; también puedes elegirlas en Ajustes › Carpetas. La primera de la lista es tu repositorio: ahí guarda lo que falta.
+5. **Añade ChatGPT y Grokbot** si los usas, en Ajustes › Carpetas. Para Grokbot vale una carpeta de documentos sueltos (`.md` o `.txt`): cada uno cuenta como una habilidad. Si están sueltos, sin carpetas de categoría, Claude propone una categoría para cada uno y la app los enseña ordenados; tus carpetas no cambian.
 
 Con la app abierta, Claude escribe en segundo plano el resumen y la ficha de cada skill y el dibujo de cada sistema. Todo queda guardado en tu Mac y solo se rehace si el skill cambia; si cierras la app a medias, sigue donde lo dejó.
 
 ## Tu cuenta de Claude y tus datos
 
 - La app **no pide ni guarda tu contraseña** y no tiene inicio de sesión propio: ejecuta el Claude Code que ya tienes, con tu sesión. El consumo cuenta en tu suscripción.
-- A Claude se le envía el texto de los skills que resume o explica y, con cada pregunta, el índice de tus skills y el contenido de los más relacionados. Nada más, y a nadie más.
+- A Claude se le envía el texto de los skills y de las tareas programadas que resume o explica y, con cada pregunta, el índice de tus skills y el contenido de los más relacionados. Nada más, y a nadie más.
 - Claude tiene la instrucción de no copiar en lo que escribe datos sensibles (NIF, IBAN, contraseñas, claves, teléfonos, correos).
+- Las tareas programadas de la nube se piden con tu Claude Code, que solo puede listarlas: la app no las crea, no las cambia y no las lanza.
 - Lo generado se guarda en tu Mac, en `~/Library/Application Support/Skills`.
 
 ## Límites conocidos
@@ -162,6 +170,8 @@ Con la app abierta, Claude escribe en segundo plano el resumen y la ficha de cad
 - **Del repositorio a las plataformas.** La app guarda en tu repositorio lo instalado; todavía no instala en una plataforma lo que solo está en el repositorio, ni avisa si una copia ha cambiado respecto a la otra.
 - **Reordenar lo que ya tienes.** La app no mueve los skills que ya están en tu carpeta: otras herramientas pueden depender de esas rutas.
 - **Abrir una tarea programada.** Claude no ofrece un enlace directo a una tarea concreta: la app abre Claude y te dice cuál buscar en «Programadas».
+- **«Nueva ejecución».** La marca que pone Claude en una tarea con resultados sin leer no se puede consultar desde fuera: la app enseña cuándo se ejecutó por última vez.
+- **Tareas de la nube.** Hacen falta la sesión de Claude iniciada y un Claude Code reciente; con uno antiguo puede faltar alguna, y la app lo avisa.
 - **Qué skill usa cada tarea** se deduce del texto de la tarea y de los skills que encadena; puede faltar alguno si no se nombra.
 - **Qué skills forman un sistema** se deduce de las tareas programadas y de qué skills nombra cada uno. Un skill nombrado de pasada puede colarse en un sistema; Claude lo deja fuera del dibujo cuando lo explica.
 - **Superficie (Code o Cowork).** La decide Claude al leer el skill; si no lo ha leído aún, la app se guía por dónde está instalado.
