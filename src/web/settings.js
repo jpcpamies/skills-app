@@ -35,6 +35,8 @@
   function foldersPane() {
     const block = (app, hint) => {
       const list = AS.state.folders[app];
+      const held = (path) => AS.data.skills.filter((s) => !s.unfiled && s.main.startsWith(path.replace(/\/$/, '') + '/')).length;
+      const offered = app === 'claude' ? AS.data.suggested.filter((f) => !list.includes(f.path)) : [];
       return [
         h('h4', AS.APPS[app].label),
         h('p.set-note', hint),
@@ -45,7 +47,7 @@
                 h(
                   'div.folder-row',
                   AS.icon('folder', 17),
-                  h('div.folder-text', path),
+                  h('div.folder-text', path, h('span.folder-n', [app === 'claude' && list.length > 1 && path === list[0] ? 'Tu repositorio' : '', AS.data.scanned ? AS.plural(held(path), 'skill', 'skills') : ''].filter(Boolean).join(' · '))),
                   h('button.iconbtn.small', { title: 'Mostrar en el Finder', onclick: () => AS.native.call('file.reveal', { path }) }, AS.icon('external', 15)),
                   h(
                     'button.iconbtn.small',
@@ -64,8 +66,14 @@
               ),
             )
           : null,
-        h('div.set-foot', h('button.btn.small.outline', { onclick: async () => (await settings.addFolder(app)) && (render(), AS.app.rescan()) }, AS.icon('plus', 15), 'Añadir carpeta…')),
-      ];
+        h('div.set-foot', h('button.btn.small.outline', { onclick: async () => (await settings.addFolder(app)) && (render(), AS.app.rescan()) }, AS.icon('plus', 15), list.length ? 'Añadir otra carpeta…' : 'Añadir carpeta…')),
+        offered.length
+          ? [
+              h('p.set-note', 'También usas skills de estas carpetas, que la app aún no lee:'),
+              h('div.folder-list', offered.map((f) => h('div.folder-row', AS.icon('folder', 17), h('div.folder-text', f.path, h('span.folder-n', AS.plural(f.count, 'skill instalado', 'skills instalados'))), h('button.btn.small.outline', { onclick: () => AS.app.answerFolders([f], true) }, 'Añadir')))),
+            ].flat()
+          : null,
+      ].flat();
     };
     const exclude = h('input.field', {
       type: 'text',
@@ -80,7 +88,7 @@
     return [
       h('h2', 'Carpetas'),
       h('p.set-intro', 'La app lee estas carpetas. Dentro, cada carpeta con un SKILL.md es un skill; las carpetas por encima dicen su plataforma, su superficie y su categoría (o solo la categoría).'),
-      ...block('claude', 'Tu carpeta de skills de Claude. Si dentro hay una carpeta «ChatGPT» o «Grokbot», sus skills se cuentan en esa aplicación.'),
+      ...block('claude', 'Las carpetas donde guardas tus skills de Claude: puedes añadir varias, por ejemplo la de los tuyos y la de los que has descargado. Si dentro hay una carpeta «ChatGPT» o «Grokbot», sus skills se cuentan en esa aplicación.'),
       ...block('chatgpt', 'Opcional: una carpeta aparte con tus skills de ChatGPT.'),
       ...block('grokbot', 'La carpeta donde guardas las habilidades de Grokbot. Vale un documento por habilidad.'),
       h('h4', 'Tu repositorio'),
@@ -148,7 +156,7 @@
       row('Modelo', 'El que escribe los resúmenes, las fichas y las respuestas.', select),
       ai.status === 'no-cli' ? h('p.set-note', 'Instala Claude Code desde ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); AS.native.call('url.open', { url: 'https://code.claude.com/docs/es/setup' }); } }, 'code.claude.com'), ' y vuelve a abrir la app.') : null,
       h('h4', 'Qué se envía a Claude'),
-      h('p.set-note', 'Solo cuando hace falta: el texto de los skills que resume o explica y, con cada pregunta, el índice de tus skills y el contenido de los más relacionados. Claude tiene la instrucción de no copiar datos sensibles en lo que escribe.'),
+      h('p.set-note', 'Solo cuando hace falta: el texto de los skills y de las tareas programadas que resume o explica y, con cada pregunta, el índice de tus skills y el contenido de los más relacionados. Claude tiene la instrucción de no copiar datos sensibles en lo que escribe.'),
     ];
   }
 
@@ -176,11 +184,11 @@
     }, h('i'));
     return [
       h('h2', 'Fichas'),
-      h('p.set-intro', 'Claude escribe un resumen de cada skill, su descripción y su diagrama. Se guardan en este Mac y solo se rehacen si el skill cambia.'),
+      h('p.set-intro', 'Claude escribe un resumen de cada skill, su descripción y su diagrama, y explica cada tarea programada. Se guardan en este Mac y solo se rehacen si el skill cambia.'),
       row('Resúmenes automáticos', `Al leer las carpetas, Claude resume los skills nuevos o cambiados. Hechos: ${withSummary} de ${skills.length}.`, auto),
       row(
         'Fichas por adelantado',
-        `Claude prepara en segundo plano la descripción y el diagrama de cada skill, y el dibujo de cada sistema, para que se abran al instante. Gasta uso de tu plan la primera vez. Hechas: ${withCard} de ${skills.length}.`,
+        `Claude prepara en segundo plano la descripción y el diagrama de cada skill, el dibujo de cada sistema y la explicación de cada tarea programada, para que se abran al instante. Gasta uso de tu plan la primera vez. Hechas: ${withCard} de ${skills.length}.`,
         prepare,
       ),
       row(
@@ -193,10 +201,11 @@
               if (!(await AS.confirm('Borrar las fichas generadas', 'Se borran los resúmenes, descripciones y diagramas que ha escrito Claude. Tus skills no cambian. No se puede deshacer, pero Claude puede volver a escribirlas.', 'Borrar'))) return;
               await AS.native.call('cache.clear');
               AS.cache = {};
-              for (const s of AS.data.skills) s.card = null;
+              for (const it of [...AS.data.skills, ...AS.data.systems, ...AS.data.tasks]) it.card = null;
               AS.rebuildCategories();
               render();
               AS.home.render();
+              AS.app.cloudTasks(true);
               AS.toast('Fichas borradas.');
             },
           },

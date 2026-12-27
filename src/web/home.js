@@ -4,7 +4,7 @@
   const h = AS.h;
 
   const home = (AS.home = { query: '', answer: null, built: false });
-  let root, input, countEl, titleEl, statusEl, reloadBtn, chipsEl, contentEl, scrollEl, segEl, clearBtn, askBtn;
+  let root, input, countEl, titleEl, statusEl, reloadBtn, chipsEl, contentEl, scrollEl, filterBtn, clearBtn, askBtn;
 
   // ---------- one skill row ----------
 
@@ -51,7 +51,7 @@
     });
     clearBtn = h('button.search-x.hidden', { title: 'Borrar', onclick: clearSearch }, AS.icon('close', 15));
     askBtn = h('button.ask-btn.hidden', { title: 'Preguntar a Claude (Intro)', onclick: () => input.value.trim() && ask(input.value.trim()) }, AS.icon('spark', 15), 'Preguntar');
-    segEl = h('div.seg');
+    filterBtn = h('button.filter', { title: 'Elige de qué aplicación quieres ver los skills', onclick: chooseApp });
     // The app's name, the mirror, the settings and the rest live in the sidebar (side.js).
     titleEl = h('h1');
     countEl = h('span.count');
@@ -77,7 +77,7 @@
           statusEl,
           reloadBtn,
         ),
-        h('div.ask-row', h('label.search', AS.icon('search', 18), input, clearBtn, askBtn), segEl),
+        h('div.ask-row', h('label.search', AS.icon('search', 18), input, clearBtn, askBtn), filterBtn),
       ),
       scrollEl,
     );
@@ -112,27 +112,30 @@
 
   // ---------- header pieces ----------
 
-  function renderSeg() {
-    const counts = { all: AS.data.skills.length };
-    for (const app of Object.keys(AS.APPS)) counts[app] = AS.data.skills.filter((s) => s.apps.includes(app)).length;
-    const item = (id, label) =>
-      h(
-        'button',
-        {
-          class: AS.state.filter === id ? 'on' : '',
-          onclick: () => {
-            AS.state.filter = id;
-            AS.saveState();
-            AS.rebuildCategories();
-            release();
-            home.render();
-            scrollEl.scrollTop = 0;
-          },
+  const filterLabel = (id) => (id === 'all' ? 'Todos' : AS.APPS[id].label);
+
+  function chooseApp() {
+    const count = (id) => (id === 'all' ? AS.data.skills.length : AS.data.skills.filter((s) => s.apps.includes(id)).length);
+    AS.menu(
+      filterBtn,
+      ['all', ...Object.keys(AS.APPS)].map((id) => ({
+        label: filterLabel(id),
+        icon: AS.state.filter === id ? 'check' : 'none',
+        hint: count(id),
+        onclick: () => {
+          AS.state.filter = id;
+          AS.rebuildCategories();
+          release();
+          home.render();
+          scrollEl.scrollTop = 0;
         },
-        label,
-        h('span.seg-n', counts[id]),
-      );
-    segEl.replaceChildren(item('all', 'Todos'), ...Object.keys(AS.APPS).map((app) => item(app, AS.APPS[app].label)));
+      })),
+    );
+  }
+
+  function renderFilter() {
+    filterBtn.classList.toggle('on', AS.state.filter !== 'all');
+    filterBtn.replaceChildren(filterLabel(AS.state.filter), AS.icon('chevron', 14));
   }
 
   function renderStatus() {
@@ -296,26 +299,17 @@
     return null;
   }
 
-  function unfiledBanner(categories) {
-    const cat = categories.find((c) => c.id === AS.UNFILED);
-    if (!cat || home.query.trim() || home.answer) return null;
-    // Say where they are: «installed» alone does not tell which app has them.
-    const rows = AS.mirrorRows().filter((r) => r.status === 'missing');
-    const where = [['code', 'Claude Code'], ['cowork', 'Claude Cowork'], ['codex', 'ChatGPT · Codex']]
-      .map(([key, label]) => [rows.filter((r) => r[key]).length, label])
-      .filter(([n]) => n)
-      .map(([n, label]) => `${n} en ${label}`);
-    const n = rows.length || cat.skills.length;
+  /** Skills installed from a folder the app does not read yet: one click adds it. Said once per folder. */
+  function foldersBanner() {
+    const found = AS.data.suggested.filter((f) => !(AS.state.ignoredFolders || []).includes(f.path));
+    if (!found.length || !AS.hasFolders() || home.query.trim() || home.answer) return null;
+    const names = found.map((f) => [h('b', AS.shortPath(f.path)), ` (${AS.plural(f.count, 'skill', 'skills')})`]);
     return h(
       'div.banner.soft',
-      AS.icon('inbox', 18),
-      h(
-        'div.banner-text',
-        h('b', `${AS.plural(n, 'skill está instalado', 'skills están instalados')} en tu Mac, pero no ${n === 1 ? 'tiene' : 'tienen'} copia en tu carpeta de skills.`),
-        where.length ? ` ${where.join(' · ')}.` : '',
-      ),
-      h('button.btn.small.outline', { onclick: () => AS.mirror.open('missing') }, 'Ver cuáles'),
-      h('button.btn.small.primary', { onclick: () => AS.mirror.propose() }, 'Guardarlos…'),
+      AS.icon('folder', 18),
+      h('div.banner-text', found.length === 1 ? 'Usas skills de otra carpeta: ' : 'Usas skills de otras carpetas: ', names.map((n, i) => [i ? (i === names.length - 1 ? ' y ' : ', ') : '', n]), '. ¿La app las lee también?'),
+      h('button.btn.small.primary', { onclick: () => AS.app.answerFolders(found, true) }, found.length === 1 ? 'Añadirla' : 'Añadirlas'),
+      AS.closer(() => AS.app.answerFolders(found, false)),
     );
   }
 
@@ -415,8 +409,8 @@
         emptyState('search', 'Ningún skill coincide con esas palabras', 'Pulsa Intro y Claude buscará por lo que hacen, no por cómo se llaman.', h('button.btn.primary', { onclick: () => ask(input.value.trim()) }, AS.icon('spark', 15), 'Preguntar a Claude')),
       );
     } else {
-      const unfiled = unfiledBanner(categories);
-      if (unfiled) out.push(unfiled);
+      const folders = foldersBanner();
+      if (folders) out.push(folders);
       for (const c of categories) out.push(section(c.id, c.label, c.skills, c.id === AS.UNFILED ? 'Instalados en Claude o ChatGPT, pero no guardados en tu carpeta de skills.' : null));
       if (AS.data.missing.length) out.push(h('p.sec-note', 'No encuentro estas carpetas: ' + AS.data.missing.join(', ')));
     }
@@ -468,7 +462,7 @@
 
   home.render = () => {
     if (!home.built) build();
-    renderSeg();
+    renderFilter();
     renderCount();
     renderStatus();
     renderList();
