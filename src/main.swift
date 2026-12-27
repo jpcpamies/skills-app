@@ -14,7 +14,7 @@
 //   and streams its answer back to the web app.
 //
 // Development helpers:
-//   Skills --snapshot out.png [--delay 2.5] [--eval "js"] [--state file.json] [--size 1240x820]
+//   Skills --snapshot out.png [--delay 2.5] [--eval "js"] [--state file.json] [--size 1240x820] [--appearance dark]
 // loads the app, optionally runs some JavaScript, prints window.__out, writes a PNG and quits.
 //   SKILLS_CLAUDE_BIN=/path/to/fake-claude   uses that executable instead of the real one.
 import AppKit
@@ -486,6 +486,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         webView.uiDelegate = self
         if #available(macOS 13.3, *) { webView.isInspectable = true }
 
+        // Pictures are light unless asked for; the app itself follows the system.
+        if argument("--snapshot") != nil { NSApp.appearance = NSAppearance(named: argument("--appearance") == "dark" ? .darkAqua : .aqua) }
         var size = NSSize(width: 1240, height: 820)
         if let s = argument("--size")?.split(separator: "x").compactMap({ Double($0) }), s.count == 2 { size = NSSize(width: s[0], height: s[1]) }
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
@@ -495,7 +497,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.minSize = NSSize(width: 860, height: 560)
-        window.backgroundColor = .white
+        // The same grounds as --bg in app.css, so nothing flashes white before the page is drawn.
+        window.backgroundColor = NSColor(name: nil) { look in
+            look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(srgbRed: 33 / 255, green: 33 / 255, blue: 33 / 255, alpha: 1) : .white
+        }
+        if webView.responds(to: NSSelectorFromString("_setDrawsBackground:")) { webView.setValue(false, forKey: "drawsBackground") }
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert(.fullScreenPrimary)
         // The page fills the whole window, title bar included, so a web view alone would swallow

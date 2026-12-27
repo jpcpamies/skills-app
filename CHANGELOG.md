@@ -3,6 +3,7 @@
 ## Sin publicar
 
 - El dibujo del icono, sin fondo, acompaña al nombre de la app en la barra lateral.
+- Modo oscuro: la app sigue el aspecto del Mac, también si cambia mientras está abierta, y se abre ya en oscuro. El modo claro no cambia.
 
 ## 0.1.6 — 2026-12-27
 

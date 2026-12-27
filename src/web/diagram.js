@@ -6,7 +6,7 @@
   const AS = window.AS;
   const h = AS.h;
 
-  const NAVY = '#213a5c', ORANGE = '#e17c3b';
+  const NAVY = 'var(--dw-n)', ORANGE = '#e17c3b';
   /** The measures of a card in app.css, to choose between one row and two before drawing. */
   const CARD = { w: 236, h: 330, gap: 46, rows: 58 };
   const arrow = () => h('div.pro-arrow', { html: `<svg viewBox="0 0 64 24"><path d="M8 12 H44" stroke="${NAVY}" stroke-width="3.5" stroke-linecap="round" fill="none"/><path d="M42 3.5 L57 12 L42 20.5 Z" fill="${ORANGE}"/></svg>` });

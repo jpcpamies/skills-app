@@ -5,7 +5,8 @@
 (function () {
   const AS = window.AS;
 
-  const N = '#213a5c', L = '#36598a', M = '#2b4a74', D = '#16283f', B = '#5b7fb0';
+  // The blues and the shadow follow the light or dark look of the system (app.css); the rest stays.
+  const N = 'var(--dw-n)', L = 'var(--dw-l)', M = 'var(--dw-m)', D = 'var(--dw-d)', B = 'var(--dw-b)';
   const O = '#e17c3b', E = '#c05f26';
   const C = '#f6f0e3', W = '#fff8ee', S = '#e7dcc6';
 
@@ -18,7 +19,7 @@
   const k = (d, stroke, width, extra) => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${extra ? ' ' + extra : ''}/>`;
   const ring = (cx, cy, rad, stroke, width) => `<circle cx="${cx}" cy="${cy}" r="${rad}" fill="none" stroke="${stroke}" stroke-width="${width}"/>`;
   /** The shadow on the table. */
-  const g = (cx, rx, cy) => e(cx, cy || 110, rx, 4, S);
+  const g = (cx, rx, cy) => e(cx, cy || 110, rx, 4, 'var(--dw-shadow)');
   /** A shape with its facet: the part to the right of `x` in a second colour. */
   const two = (d, fill, x, light) => {
     const id = 'dw' + ++uid;
