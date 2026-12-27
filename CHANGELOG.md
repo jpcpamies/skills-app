@@ -1,9 +1,9 @@
 # Registro de cambios
 
-## Próxima versión
+## 0.1.8 — 2026-12-27
 
 - **Programadas**, en la barra lateral: tus tareas programadas de Claude, las de este Mac y las de la nube, con su horario y agrupadas en Activo y En pausa, como en Claude.
-- Cada tarea tiene su ficha con dos pestañas: **Descripción** y **Cómo funciona**, un documento que se lee de arriba abajo, con los pasos a la izquierda y los skills que hacen cada uno a la derecha. Cada skill abre su ficha y «volver» regresa a la tarea. Si tienes el skill `construir-pipelines`, Claude sigue su método.
+- Cada tarea tiene su ficha con dos pestañas: **Descripción** y **Cómo funciona**, un documento que se lee de arriba abajo, con los pasos a la izquierda y los skills que hacen cada uno a la derecha. Cada skill abre su ficha y «volver» regresa a la tarea. Si tienes el skill «construir-pipelines», Claude sigue su método.
 - Varias carpetas de skills: la app detecta las que usas y aún no lee, y las añade con un clic, en la portada o en Ajustes › Carpetas. Un mismo skill en dos carpetas cuenta una vez.
 - Portada más limpia: buscador más ancho, el filtro por aplicación es un desplegable que empieza siempre en «Todos» y ya no sale el aviso de skills sin copia (siguen en el Espejo).
 - Los avisos de la portada y del Espejo se cierran con una ✕ y no vuelven a salir por lo mismo.
