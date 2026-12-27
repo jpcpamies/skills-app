@@ -56,7 +56,7 @@
     const settings = h('button.side-item', { title: 'Claude, carpetas y ajustes', onclick: () => settingsMenu(settings) }, AS.icon('gear'), h('span.side-label', 'Ajustes'), warn);
     el.replaceChildren(
       h('div.side-top'),
-      h('div.brand', AS.cube(24), 'Skills'),
+      h('div.brand', h('img.brand-logo', { src: 'logo.png', alt: '' }), 'Skills'),
       h(
         'div.side-scroll',
         item(AS.icon('grid'), 'Todos los skills', null, here === 'home', () => go('home')),

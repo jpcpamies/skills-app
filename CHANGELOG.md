@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sin publicar
+
+- El dibujo del icono, sin fondo, acompaña al nombre de la app en la barra lateral.
+
 ## 0.1.6 — 2026-12-27
 
 - Icono nuevo.
