@@ -26,13 +26,8 @@ BIN_SUM=$(shasum src/main.swift src/Info.plist "$SPARKLE/VERSION" | shasum | cut
 printf '{"web":"%s","bin":"%s"}\n' "$WEB_SUM" "$BIN_SUM" > "$APP/Contents/Resources/build.json"
 find "$APP" -name .DS_Store -delete
 
-# Icon (the family style: white tile, lilac→blue shape, glass details; see icon.swift)
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
-mkdir "$TMP/AppIcon.iconset"
-swiftc -swift-version 5 src/icon.swift -o "$TMP/icon"
-"$TMP/icon" "$TMP/AppIcon.iconset"
-iconutil -c icns "$TMP/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
+# Icon: drawn in src/icon.svg (full square); AppIcon.icns is its export on the macOS grid.
+cp src/AppIcon.icns "$APP/Contents/Resources/"
 
 # Sign with the local self-signed identity (login keychain) so the signature's
 # designated requirement stays the same across rebuilds, and macOS keeps the
