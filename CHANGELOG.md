@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.1.6 — 2026-12-27
+
+- Icono nuevo.
+
 ## 0.1.5 — 2026-12-24
 
 - Botón **Actualizar** en la portada (también con ⌘R): vuelve a leer tus carpetas al momento y te dice qué skills son nuevos, cuáles han cambiado y cuántos ya no están. Desde el aviso se abre cada uno.
