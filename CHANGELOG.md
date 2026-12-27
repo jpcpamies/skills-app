@@ -1,9 +1,10 @@
 # Registro de cambios
 
-## Sin publicar
+## 0.1.7 — 2026-12-27
 
 - El dibujo del icono, sin fondo, acompaña al nombre de la app en la barra lateral.
 - Modo oscuro: la app sigue el aspecto del Mac, también si cambia mientras está abierta, y se abre ya en oscuro. El modo claro no cambia.
+- Menús más limpios: sin iconos y con todo el texto alineado a la izquierda. El menú Skills dice qué versión tienes.
 
 ## 0.1.6 — 2026-12-27
 
