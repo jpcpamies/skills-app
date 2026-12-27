@@ -81,7 +81,6 @@ Si tu carpeta ya está ordenada solo por categoría, la app la lee igual y sigue
 
 Skills no es un visor de carpetas: Claude lee cada skill y escribe lo que ves.
 
-- **Siempre al día.** La app vuelve a leer tus carpetas al abrirse, cada 5 minutos y al volver a ella. Si acabas de crear un skill, pulsa **Actualizar** (⌘R): lo busca al momento, te dice qué hay nuevo o cambiado y lo abres desde el aviso.
 - **Barra lateral.** Solo lo esencial: Skills, Sistemas de skills y Espejo. Las categorías se despliegan al pulsar su título y «Ajustes» guarda lo demás (tu cuenta de Claude, volver a leer las carpetas). Se pliega con el botón junto a los semáforos o con ⌥⌘S.
 - **Claro u oscuro.** La app sigue el aspecto del Mac y cambia con él, también los diagramas.
 - **Portada.** Un buscador, un filtro por aplicación (Claude, ChatGPT, Grokbot) y las categorías en una barra que se queda fija arriba. Cada skill lleva su título y una frase escrita por Claude que dice para qué sirve.
@@ -92,7 +91,7 @@ Skills no es un visor de carpetas: Claude lee cada skill y escribe lo que ves.
 
 - **Pregunta por uso.** Escribe «¿qué skills uso para los vídeos de YouTube?» y pulsa Intro. Claude responde y te enseña los skills agrupados por aplicación y por superficie (Claude Code, Claude Cowork).
 - **Fichas por adelantado.** Tras leer tus carpetas, Claude prepara en segundo plano la ficha de cada skill y el dibujo de cada sistema, para que se abran al instante. Se guardan en tu Mac y solo se rehacen si el skill cambia. Se puede apagar en Ajustes › Fichas.
-- **Siempre al día, sin cerrarse.** La app vuelve a mirar tus carpetas cada cinco minutos y cuando vuelves a ella: un skill nuevo o cambiado aparece solo y Claude lo prepara. Lo ya escrito queda guardado; si cierras la app a medias, al abrirla sigue por donde iba.
+- **Siempre al día, sin cerrarse.** La app vuelve a mirar tus carpetas cada cinco minutos y cuando vuelves a ella: un skill nuevo o cambiado aparece solo y Claude lo prepara. Si no quieres esperar, pulsa **Actualizar** (⌘R): lo busca al momento, te dice qué hay nuevo o cambiado y lo abres desde el aviso. Lo ya escrito queda guardado; si cierras la app a medias, al abrirla sigue por donde iba.
 - **Ficha de cada skill**, con tres pestañas:
   - **Descripción**: un README escrito por Claude (qué hace, cuándo usarlo, qué necesita, qué entrega).
   - **Cómo funciona el skill**: el skill contado en 3 a 5 fases, cada una en una tarjeta ilustrada con su dibujo, su nombre y una frase llana. Sin ramas ni tecnicismos: pensado para entenderlo de un vistazo. Se puede mover y ampliar.
