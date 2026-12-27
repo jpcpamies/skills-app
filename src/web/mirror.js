@@ -40,14 +40,20 @@
     shown.sort((a, b) => order[a.status] - order[b.status]);
     const repo = AS.repoRoot();
 
+    // Closed by the user, the notice only comes back when another skill is missing, or under its own filter.
+    const pending = AS.hash(AS.data.skills.filter((s) => s.unfiled).map((s) => s.id).sort().join('|'));
+    const closed = AS.state.mirrorNotice === pending && mirror.filter !== 'missing';
     const banner = !repo
       ? h('div.banner', AS.icon('folder', 18), h('div.banner-text', h('b', 'Aún no has elegido tu repositorio de skills.'), ' Es la carpeta donde quedará guardado todo.'), h('button.btn.small.primary', { onclick: async () => (await AS.settings.addFolder('claude')) && AS.app.rescan() }, 'Elegir carpeta…'))
       : missing
-        ? h(
+        ? closed
+          ? null
+          : h(
             'div.banner',
             AS.icon('inbox', 18),
             h('div.banner-text', h('b', `${AS.plural(missing, 'skill está instalado', 'skills están instalados')} en tu Mac sin copia en tu carpeta de skills.`), ' La columna marcada dice en qué aplicación está cada uno. La app puede crear su carpeta aquí; tú decides cuáles.'),
             h('button.btn.small.primary', { onclick: () => mirror.propose() }, 'Revisar y guardar…'),
+            mirror.filter === 'missing' ? null : AS.closer(async () => { AS.state.mirrorNotice = pending; render(); await AS.saveState(); }),
           )
         : h('div.banner.soft', AS.icon('check', 18), h('div.banner-text', h('b', 'Tu repositorio está al día.'), ' Todo lo que tienes instalado está guardado en él.'));
 

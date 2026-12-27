@@ -103,7 +103,8 @@
     arrowUp: '<path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9"/>',
     sidebar: '<rect x="2.8" y="4" width="14.4" height="12" rx="2.6"/><path d="M7.6 4.2v11.6"/>',
     grid: '<rect x="3.2" y="3.2" width="5.6" height="5.6" rx="1.4"/><rect x="11.2" y="3.2" width="5.6" height="5.6" rx="1.4"/><rect x="3.2" y="11.2" width="5.6" height="5.6" rx="1.4"/><rect x="11.2" y="11.2" width="5.6" height="5.6" rx="1.4"/>',
-    mirror: '<path d="M10 2.8v14.4" stroke-dasharray="2 2.4"/><path d="M7.2 5.6 3 14.4h4.2zM12.8 5.6 17 14.4h-4.2z"/>',
+    // One rectangle in front and another behind: a thing and its reflection.
+    mirror: '<rect x="3" y="6.4" width="9.6" height="10.6" rx="2"/><path d="M7.4 3.9c.3-.5.9-.9 1.6-.9h6c1.1 0 2 .9 2 2v6.6c0 1.1-.8 1.9-1.8 2"/>',
   };
   AS.icon = (name, size = 18) =>
     h('span.ic', {
