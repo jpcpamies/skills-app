@@ -800,6 +800,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
         add("Skills", [
             item("Acerca de Skills", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            item("Versión \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")", nil),
             item("Buscar actualizaciones…", #selector(checkForUpdates)),
             .separator(),
             item("Ajustes…", #selector(openSettings), ","),
@@ -865,6 +866,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 }
 
+// macOS 26 puts icons on some menu items by itself and indents the rest: menus are text only.
+UserDefaults.standard.register(defaults: ["NSMenuEnableActionImages": false])
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
